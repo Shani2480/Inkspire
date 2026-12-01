@@ -180,9 +180,8 @@ tall as their mark, page breaks among text, the break paragraph's own line, text
        in the VM, see `changes.md`); the form's lines and rows now are Word's.
 5. [x] The form's footer: drawn in a serif in Word (Batang, missing) and now in the app too (Cambria / Caladea for a
        roman font).
-6. [ ] Spaces in the form's table cells are wider in Word: its runs carry `w:lang w:eastAsia="ko-KR"` (style No
-       Spacing); with that attribute removed Word's spaces are the font's own (tested in the VM). The rule (which
-       spaces, how wide) is not yet known.
+6. [x] Spaces in the form's table cells wider in Word: Balance SBCS and DBCS characters with w:wordWrap off draws
+       spaces half an em wide, except in Korean runs (1.2.5; rule measured in the VM, see `changes.md`).
 
 **Word comparison, real documents 6 to 13 (2026-11-26).** Eight more documents (a 27-page assessment report with a
 generated table of contents, a statement of work, an invoice template, a code of conduct, a letterhead, three

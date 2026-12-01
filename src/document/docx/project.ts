@@ -1,4 +1,5 @@
 import { sheetSizePx } from "@/document/docx/sheet-object"
+import { halfSpaceParagraph } from "@/document/docx/half-space"
 import { dropCapOf, splitDropCap, withDropCap } from "@/document/docx/drop-cap"
 import { NOTE_MARK } from "@/document/note-numbering"
 import { BUILT_IN_STYLES, catalogWithStyles, wordIdForNamedStyle, type StyleDef } from "@/document/styles"
@@ -1259,11 +1260,14 @@ function breakInto(blocks: Block[], node: JsonNode, build: Build) {
 
 function paragraphHtml(paragraph: Paragraph, ctx: Projection) {
   const outer = ctx.paragraphStyleId
+  const outerHalf = ctx.halfSpaces
   ctx.paragraphStyleId = paragraph.styleId
+  ctx.halfSpaces = halfSpaceParagraph(ctx.doc, paragraph)
   try {
     return paragraphInnerHtml(paragraph, ctx)
   } finally {
     ctx.paragraphStyleId = outer
+    ctx.halfSpaces = outerHalf
   }
 }
 

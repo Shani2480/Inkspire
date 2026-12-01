@@ -2268,6 +2268,19 @@ button.line-menu-row:focus-visible {
   table-layout: auto !important;
 }
 
+/* Word draws a table's side lines half outside its columns; the screen draws the half inside its box, a pixel each
+   for thin lines, and an automatic layout takes it from the columns (a report's 300 px column was 299.36, and a line
+   of text that fits Word's cell wrapped). The table is that much wider. */
+@supports (width: round(down, 1.5px, 1px)) {
+  .page-editor table[data-autofit][style*="--autofit-w"] {
+    max-width: none;
+    width: calc(
+      var(--autofit-w) + min(var(--wb-w-left, 0px) * 1000, var(--hair, 1px)) / 2 +
+        min(var(--wb-w-right, 0px) * 1000, var(--hair, 1px)) / 2
+    ) !important;
+  }
+}
+
 .page-editor table[data-fit-content] > colgroup > col {
   width: auto !important;
 }
@@ -2541,6 +2554,10 @@ button.line-menu-row:focus-visible {
     --cell-bb: initial;
     --cell-top: initial;
     --cell-bottom: initial;
+    --cell-bl: initial;
+    --cell-br: initial;
+    --cell-left: initial;
+    --cell-right: initial;
   }
 
   .page-editor :is(td, th) {
@@ -2552,6 +2569,33 @@ button.line-menu-row:focus-visible {
     --pad-b: var(--cell-bottom, var(--wc-bottom, 0px));
     --drawn-t: min(var(--edge-t) * 1000, max(var(--hair, 1px), round(down, var(--edge-t), var(--hair, 1px))));
     --drawn-b: min(var(--edge-b) * 1000, max(var(--hair, 1px), round(down, var(--edge-b), var(--hair, 1px))));
+    /* Side lines: a collapsed border takes half its drawn width from each cell beside it, where Word's thin lines
+       take what they are; so a line of text that fits Word's cell fits here (a report's cell wrapped "systems)" to a
+       second line, 281.05 px for Word's 282.67). */
+    --edge-l: var(--cell-bl, var(--wb-w-insideV, 0px));
+    --edge-r: var(--cell-br, var(--wb-w-insideV, 0px));
+    --pad-l: var(--cell-left, var(--wc-left, 5.4pt));
+    --pad-r: var(--cell-right, var(--wc-right, 5.4pt));
+    --drawn-l: min(var(--edge-l) * 1000, max(var(--hair, 1px), round(down, var(--edge-l), var(--hair, 1px))));
+    --drawn-r: min(var(--edge-r) * 1000, max(var(--hair, 1px), round(down, var(--edge-r), var(--hair, 1px))));
+  }
+
+  .page-editor :is(td, th):first-child {
+    --edge-l: var(--cell-bl, var(--wb-w-left, 0px));
+  }
+
+  .page-editor :is(td, th):last-child {
+    --edge-r: var(--cell-br, var(--wb-w-right, 0px));
+  }
+
+  .page-editor :is(td, th)[style*="--cell-left"],
+  .page-editor table[data-word-table="1"] :is(td, th):not([style*="padding"]) {
+    padding-left: max(0px, calc(var(--pad-l) - (var(--drawn-l) - var(--edge-l)) / 2)) !important;
+  }
+
+  .page-editor :is(td, th)[style*="--cell-right"],
+  .page-editor table[data-word-table="1"] :is(td, th):not([style*="padding"]) {
+    padding-right: max(0px, calc(var(--pad-r) - (var(--drawn-r) - var(--edge-r)) / 2)) !important;
   }
 
   .page-editor tbody > tr:first-child > :is(td, th) {
@@ -2584,6 +2628,13 @@ button.line-menu-row:focus-visible {
   .page-editor :is(td, th)[style*="--cell-bottom"][style*="--cell-bb"] {
     padding-bottom: max(0px, calc(var(--cell-bottom) - max(0px, var(--hair, 1px) - var(--cell-bb)) / 2)) !important;
   }
+}
+
+/* Word's Balance SBCS and DBCS characters: a run's spaces half an em wide (`halfSpaceOf`, half-space.ts). The gain
+   is in em of each span's own font size. */
+.page-editor [data-half-space],
+.page-editor [data-half-space] * {
+  word-spacing: var(--half-space, 0);
 }
 
 /* Cell Options: Wrap text off. */

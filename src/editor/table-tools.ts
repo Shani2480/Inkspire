@@ -178,9 +178,12 @@ function autofitColumns(table: HTMLTableElement, node: ProseNode, fit: string | 
   const total = widths.reduce((sum, width) => sum + width, 0)
   if (!autofit || cols.length === 0 || widths.some((width) => !(width > 0)) || !(total > 0)) {
     delete table.dataset.autofit
+    table.style.removeProperty("--autofit-w")
     return
   }
   table.dataset.autofit = "1"
+  // Its columns' widths together, for the table's side lines to be drawn outside them as Word draws them (index.css).
+  table.style.setProperty("--autofit-w", `${total}px`)
   cols.forEach((col, index) => {
     col.style.width = `${(widths[index]! / total) * 100}%`
   })
@@ -285,20 +288,34 @@ export function hairlineVariables(attributes: Record<string, unknown>) {
     const px = Number(match[1]) * (match[2] === "pt" ? 4 / 3 : 1)
     return px > 0 ? Math.round(px * 1000) / 1000 : null
   }
-  const width = (side: "Top" | "Bottom") => {
+  const width = (side: "Top" | "Bottom" | "Left" | "Right") => {
     const lineStyle = probe[`border${side}Style`]
     if (lineStyle === "none" || lineStyle === "hidden") {
       return 0
     }
     return lineStyle === "" ? null : thin(probe[`border${side}Width`])
   }
-  const top = width("Top")
-  const bottom = width("Bottom")
-  if (top === null && bottom === null) {
+  const extra = (
+    [
+      ["--cell-bt", width("Top")],
+      ["--cell-bb", width("Bottom")],
+      ["--cell-bl", width("Left")],
+      ["--cell-br", width("Right")],
+    ] as const
+  )
+    .filter(([, value]) => value !== null)
+    .map(([name, value]) => `; ${name}: ${value}px`)
+  // The cell's own side margins, for the side lines to be given back to as the top and bottom ones are (index.css).
+  if (probe.paddingLeft) {
+    extra.push(`; --cell-left: ${probe.paddingLeft}`)
+  }
+  if (probe.paddingRight) {
+    extra.push(`; --cell-right: ${probe.paddingRight}`)
+  }
+  if (extra.length === 0) {
     return style === attributes.style ? attributes : { ...attributes, style }
   }
-  const extra = `${top === null ? "" : `; --cell-bt: ${top}px`}${bottom === null ? "" : `; --cell-bb: ${bottom}px`}`
-  return { ...attributes, style: `${style.replace(/;\s*$/, "")}${extra}` }
+  return { ...attributes, style: `${style.replace(/;\s*$/, "")}${extra.join("")}` }
 }
 
 /**

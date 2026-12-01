@@ -50,7 +50,7 @@ describe("a cell's hairline borders", () => {
 
   it("leaves a cell without borders of its own to the table's lines", () => {
     const style = "padding: 4pt"
-    expect(hairlineVariables({ style }).style).toBe(style)
+    expect(hairlineVariables({ style }).style).not.toMatch(/--cell-b[tblr]/)
   })
 
   it("are 1/8 pt where Word wrote w:sz=1 (Word draws them that thin)", () => {
@@ -67,7 +67,7 @@ describe("a Word cell's margins", () => {
       style: "padding: 0.16cm 0.23cm; --cell-top: 0.16cm; --cell-bottom: 0.16cm",
     })
     expect(attributes.style).toMatch(
-      /padding-top: 4\.5pt; padding-bottom: 4\.5pt; .*--cell-top: 4\.5pt; --cell-bottom: 4\.5pt$/,
+      /padding-top: 4\.5pt; padding-bottom: 4\.5pt; .*--cell-top: 4\.5pt; --cell-bottom: 4\.5pt/,
     )
   })
 
@@ -78,6 +78,7 @@ describe("a Word cell's margins", () => {
       "data-cell-margins": "0.3,0.3,0.23,0.23",
       style,
     })
-    expect(attributes.style).toBe(style)
+    expect(attributes.style).toMatch(new RegExp(`^${style.replace(/[.()]/g, "\\$&")}`))
+    expect(attributes.style).toContain("--cell-left: 0.23cm")
   })
 })

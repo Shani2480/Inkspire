@@ -6,7 +6,7 @@ import {
   type StyleCatalog,
   type WordDocument,
 } from "@/document/docx/model"
-import { fontOf, resolvedStyle, singleLine, themeFontsOf } from "@/document/docx/word-styles"
+import { drawnLine, fontOf, resolvedStyle, themeFontsOf } from "@/document/docx/word-styles"
 import { wordDescent } from "@/document/line-lead"
 import { create } from "zustand"
 
@@ -303,7 +303,7 @@ export function fontCss(font: StyleFont) {
   if (font.family) {
     css.push(`font-family: ${quoteFamily(font.family)}`)
     // Line spacing is in this font's lines, as in Word (index.css, document/line-lead.ts).
-    css.push(`--word-single-line: ${singleLine(font.family)}`, `--word-descent: ${wordDescent(font.family)}`)
+    css.push(`--word-single-line: ${drawnLine(font.family)}`, `--word-descent: ${wordDescent(font.family)}`)
   }
   if (font.size) {
     css.push(`font-size: ${font.size}pt`)

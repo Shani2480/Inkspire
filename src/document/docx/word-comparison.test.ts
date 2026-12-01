@@ -259,7 +259,8 @@ describe("exact and at-least line spacing", () => {
     expect(leadOf(editor.state.doc.firstChild!)).toEqual({ tall: true, mixed: true })
     expect(mixed!.hasAttribute("data-word-mixed")).toBe(true)
     const other = [...mixed!.querySelectorAll<HTMLElement>(".word-lead-run")].find((run) => run.textContent === "Other")
-    expect(other?.style.getPropertyValue("--word-single-line")).toBe("1.33")
+    // Segoe UI's 1.33, and what the browser loses laying a line out (`drawnLine`).
+    expect(other?.style.getPropertyValue("--word-single-line")).toBe("1.332")
     // One font throughout: the paragraph takes it on, its runs are not split.
     expect(leadOf(editor.state.doc.child(1))).toMatchObject({ tall: false, family: "Arial" })
     expect(plain!.hasAttribute("data-word-mixed")).toBe(false)

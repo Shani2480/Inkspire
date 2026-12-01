@@ -195,6 +195,19 @@ const SINGLE_LINE: Record<string, number> = {
 }
 const TYPICAL_LINE = 1.17
 
+/**
+ * A font's single line as the page is given it (`--word-single-line`): Word's, plus what the browser loses laying a
+ * line out. Chrome rounds a font's ascent and descent to whole pixels and each half of the leading down to 1/64 px,
+ * so a line of Arial 10 pt at line-height 1.15 came out 15.28 px for Word's 15.33, about 2.5 px over a page (measured
+ * in Word in the VM, 2026-11-26: Arial, Calibri and Times New Roman at 9 to 12 pt were 0.004 to 0.054 px a line
+ * short; with 0.002 more, -0.016 to +0.003). Heights the app works out itself use `singleLine`.
+ */
+export function drawnLine(face: string | undefined) {
+  return Math.round((singleLine(face) + LINE_ROUNDING) * 10000) / 10000
+}
+
+const LINE_ROUNDING = 0.002
+
 export function singleLine(face: string | undefined) {
   const key = (face ?? "").toLowerCase()
   const known = fontLines.get(key)?.line ?? SINGLE_LINE[key]
@@ -656,7 +669,7 @@ export function documentStyleSheet(doc: WordDocument, themeFonts?: ThemeFonts): 
   const base = normal ? resolveStyle(normal.id, styles, defaults) : defaults
   // :root raises specificity above the app stylesheet's .page-editor rules whatever order they load in.
   const page = ":root .page-editor"
-  const line = singleLine(fontOf(base.rPr.rFonts, theme))
+  const line = drawnLine(fontOf(base.rPr.rFonts, theme))
   const css = [
     rule(page, [
       ...runCss(base.rPr, theme, true),
@@ -697,7 +710,7 @@ export function documentStyleSheet(doc: WordDocument, themeFonts?: ThemeFonts): 
     if (style.type === "paragraph" && style.id !== normal?.id) {
       const resolved = resolveStyle(style.id, styles, defaults)
       const face = fontOf(resolved.rPr.rFonts, theme)
-      const own = singleLine(face)
+      const own = drawnLine(face)
       const declarations = [
         ...runCss(resolved.rPr, theme, true),
         // A multiple of lines is of this style's font, as in Word.
@@ -795,7 +808,7 @@ export function tableVariables(
       const css = borderCss(borders[side], colors)
       rules.push(`--wb-${side}: ${css}`)
       // Its width as a number, so a row can take back what the screen draws thicker or thinner (index.css).
-      if (side === "top" || side === "bottom" || side === "insideH") {
+      {
         const points = css === "none" ? 0 : parseFloat(css)
         widths.push(`--wb-w-${side}: ${Math.round(((points * 4) / 3) * 1000) / 1000}px`)
       }

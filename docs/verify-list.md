@@ -939,3 +939,8 @@ until a check fails. Collected on 2026-10-24 from the "not checked / not verifie
       as Word's (the margins take back what the screen draws thicker or thinner; it needs CSS `round()`, which
       WebKitGTK 2.54 has). Compare with the same file in Word.
 - [ ] A "resize to contents" Word table with a long unbreakable word in one column: that column widens as in Word.
+
+## Line heights (2026-11-27, v1.2.5)
+
+- [ ] Desktop app (WebKitGTK): 40 single-spaced lines of Arial 10 pt end where Word's do (Word 15.335 px a line; the
+      app's correction of 0.002 of the font size was measured in Chrome, WebKit may round differently).

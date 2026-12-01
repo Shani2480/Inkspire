@@ -246,6 +246,11 @@ export type ParagraphProperties = {
   /** w:snapToGrid: false sets the paragraph's lines off the document grid. */
   snapToGrid?: boolean
   /**
+   * w:wordWrap: false lets Latin text break inside a word (East Asian line breaking). Read for drawing only
+   * (`halfSpaceOf`); saving keeps it from the source.
+   */
+  wordWrap?: boolean
+  /**
    * w:framePr with w:dropCap: this paragraph is a drop cap, the large letter of the paragraph after it. `lines` is
    * how many lines it drops, `hSpace` its distance from the text (twips). Other frames stay in `source`.
    */
@@ -860,6 +865,11 @@ export type Settings = {
   compatibilityMode: number | null
   /** w:compat/w:adjustLineHeightInTable: table text is set on the document grid too (read only; kept on save). */
   adjustLineHeightInTable?: boolean
+  /**
+   * w:compat/w:balanceSingleByteDoubleByteWidth: in a paragraph with w:wordWrap off, Word draws each space half an
+   * em wide, except in runs whose East Asian language is Korean (measured in Word, 2026-11-26). Read only.
+   */
+  balanceSingleByteDoubleByteWidth?: boolean
   rsidRoot?: string
   rsids: string[]
   defaultTabStop?: number
@@ -1446,6 +1456,7 @@ function mergeParagraph(base: ParagraphProperties, next: ParagraphProperties): P
     outlineLvl: next.outlineLvl ?? base.outlineLvl,
     contextualSpacing: next.contextualSpacing ?? base.contextualSpacing,
     snapToGrid: next.snapToGrid ?? base.snapToGrid,
+    wordWrap: next.wordWrap ?? base.wordWrap,
   })
 }
 
@@ -1490,6 +1501,9 @@ function compactParagraph(props: ParagraphProperties): ParagraphProperties {
   }
   if (props.snapToGrid !== undefined) {
     result.snapToGrid = props.snapToGrid
+  }
+  if (props.wordWrap !== undefined) {
+    result.wordWrap = props.wordWrap
   }
   return result
 }

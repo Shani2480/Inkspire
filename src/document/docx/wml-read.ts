@@ -577,6 +577,10 @@ function readSettings(xml: string | undefined, notes: WordNote[]): Settings {
     if (wordChild(compat, "adjustLineHeightInTable")) {
       settings.adjustLineHeightInTable = readOnOff(wordChild(compat, "adjustLineHeightInTable")) ?? true
     }
+    if (wordChild(compat, "balanceSingleByteDoubleByteWidth")) {
+      settings.balanceSingleByteDoubleByteWidth =
+        readOnOff(wordChild(compat, "balanceSingleByteDoubleByteWidth")) ?? true
+    }
     for (const setting of wordChildren(compat, "compatSetting")) {
       if (attr(setting, "name") !== "compatibilityMode") {
         continue
@@ -1925,6 +1929,7 @@ function readParagraphFormatting(node: MarkupNode) {
   assignOnOff(pPr, "keepLines", wordChild(node, "keepLines"))
   assignOnOff(pPr, "contextualSpacing", wordChild(node, "contextualSpacing"))
   assignOnOff(pPr, "snapToGrid", wordChild(node, "snapToGrid"))
+  assignOnOff(pPr, "wordWrap", wordChild(node, "wordWrap"))
   const frame = wordChild(node, "framePr")
   const dropCap = frame ? attr(frame, "dropCap") : undefined
   if (frame && (dropCap === "drop" || dropCap === "margin")) {

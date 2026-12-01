@@ -2,7 +2,7 @@ import { Extension } from "@tiptap/core"
 import type { Node as ProseNode } from "@tiptap/pm/model"
 import { Plugin, PluginKey, type EditorState } from "@tiptap/pm/state"
 import { Decoration, DecorationSet } from "@tiptap/pm/view"
-import { fontStack, singleLine } from "@/document/docx/word-styles"
+import { drawnLine, fontStack } from "@/document/docx/word-styles"
 import { wordDescent } from "@/document/line-lead"
 import { isFloating } from "@/editor/objects"
 
@@ -84,7 +84,7 @@ function markLead(block: ProseNode): Record<string, string> | null {
   if (face) {
     style.push(
       `font-family: ${fontStack(face)}`,
-      `--word-single-line: ${singleLine(face)}`,
+      `--word-single-line: ${drawnLine(face)}`,
       `--word-descent: ${wordDescent(face)}`,
     )
   }
@@ -109,7 +109,7 @@ function attributesFor(block: ProseNode): Record<string, string> | null {
   }
   if (lead.family) {
     const face = firstFamily(lead.family)
-    style.push(`--word-single-line: ${singleLine(face)}`, `--word-descent: ${wordDescent(face)}`)
+    style.push(`--word-single-line: ${drawnLine(face)}`, `--word-descent: ${wordDescent(face)}`)
   }
   return style.length > 0 ? { style: style.join("; ") } : null
 }
@@ -140,7 +140,7 @@ function decorate(doc: ProseNode, from = 0, to = doc.content.size, set = Decorat
         // A run in another font has that font's single line, as in Word.
         const family = child.marks.find((mark) => mark.type.name === "textStyle")?.attrs.fontFamily as
           string | null | undefined
-        const line = family ? singleLine(firstFamily(family)) : null
+        const line = family ? drawnLine(firstFamily(family)) : null
         if (child.isText) {
           const own = line === null ? {} : { style: `--word-single-line: ${line}` }
           added.push(Decoration.inline(from, from + child.nodeSize, { class: "word-lead-run", ...own }))

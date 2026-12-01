@@ -9,6 +9,24 @@ export type Release = { version: string; date: string; notes: ReleaseNote[] }
 
 export const RELEASES: Release[] = [
   {
+    version: "1.2.5",
+    date: "2026-11-27",
+    notes: [
+      {
+        title: "Lines as tall as in Word",
+        text: "Single-spaced lines were a few hundredths of a pixel shorter than Word's, which added up to a couple of pixels a page. They now match Word's to within a hundredth, so pages end on the same line as in Word.",
+      },
+      {
+        title: "Table text wraps as in Word",
+        text: "Thin cell borders no longer take room from the text, so a line that just fits a cell in Word fits in the app too.",
+      },
+      {
+        title: "Spaces in East Asian layouts",
+        text: "Documents from an East Asian template that balance single-byte and double-byte characters show their spaces half a character wide, as Word does (Korean text keeps normal spaces).",
+      },
+    ],
+  },
+  {
     version: "1.2.4",
     date: "2026-11-26",
     notes: [

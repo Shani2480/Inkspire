@@ -232,6 +232,18 @@ export const DocxRun = Mark.create({
         parseHTML: (element: HTMLElement) => element.getAttribute("data-run-off"),
         renderHTML: (attributes: { off?: string | null }) => (attributes.off ? { "data-run-off": attributes.off } : {}),
       },
+      /**
+       * What the run's spaces gain to be half an em wide, in em (Word's Balance SBCS and DBCS characters,
+       * `halfSpaceOf`); drawn by index.css, never saved.
+       */
+      halfSpace: {
+        default: null as string | null,
+        parseHTML: (element: HTMLElement) => element.getAttribute("data-half-space"),
+        renderHTML: (attributes: { halfSpace?: string | null }) =>
+          attributes.halfSpace
+            ? { "data-half-space": attributes.halfSpace, style: `--half-space: ${attributes.halfSpace}em` }
+            : {},
+      },
       /** The Word character style, shown by the document stylesheet. */
       rstyle: {
         default: null as string | null,

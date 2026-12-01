@@ -52,6 +52,7 @@ import { pointsMarkup, shapeMarkup } from "@/editor/insert-blocks"
 import { geometryPoints } from "@/editor/shape-adjust"
 import { hasPictureFormat } from "@/editor/picture-format"
 import { fontOf, fontStack, runOffTokens, themeFontsOf, type ThemeFonts } from "@/document/docx/word-styles"
+import { halfSpaceOf } from "@/document/docx/half-space"
 import { pictureLookHtml, readPictureLook } from "@/document/docx/picture-look"
 import { runBoxOf, textBoxAttributes, textBoxOfRun, type TextBox } from "@/document/docx/text-box"
 import { expandSpec } from "@/editor/chart-expand"
@@ -137,6 +138,8 @@ export type Projection = {
   textParagraph?: boolean
   /** The style of the paragraph being shown, for the toggles its runs turn off (`runOffTokens`). */
   paragraphStyleId?: string
+  /** The paragraph being shown draws its spaces half an em wide (`halfSpaceParagraph`). */
+  halfSpaces?: boolean
 }
 
 export function projectionFor(doc: WordDocument): Projection {
@@ -385,9 +388,11 @@ function runHtml(run: Run, ctx: Projection) {
   // Bold or italic its paragraph or character style gives that the run turns off (index.css draws it).
   const offTokens = runOffTokens(ctx.doc, ctx.paragraphStyleId, run.rPr)
   const off = offTokens.length > 0 ? ` data-run-off="${offTokens.join(" ")}"` : ""
+  const gain = ctx.halfSpaces ? halfSpaceOf(ctx.doc, ctx.paragraphStyleId, run.rPr) : null
+  const half = gain === null ? "" : ` data-half-space="${gain}"`
   const anchored =
-    run.key || spaced || rstyle || off
-      ? `<span data-docx-run="${run.key ?? ""}"${rstyle}${off}${style}>${inner}</span>`
+    run.key || spaced || rstyle || off || half
+      ? `<span data-docx-run="${run.key ?? ""}"${rstyle}${off}${half}${style}>${inner}</span>`
       : inner
   return wrapComments(formatChangeHtml(anchored, run.rPr.rPrChange), ctx)
 }

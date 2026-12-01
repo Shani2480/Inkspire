@@ -5,6 +5,39 @@ wrong or missing, what changed, where (files, tests), how it was checked, and wh
 story of each feature stays in `next-todo.md` under its section; `verify-list.md` holds what still needs a check
 in Word, Chrome or the desktop app.
 
+## 2026-11-27
+
+### Lines as tall as Word's, cell text wraps as in Word (v1.2.5)
+
+Two policies' table rows were 0.05 px a line short of Word's. 24 test documents (Arial, Calibri, Times New Roman,
+Segoe UI, at 9 to 12 pt, 40 single-spaced lines each) measured in Word in the VM and in the app: Word's single line is
+the font's own height exactly (Arial 10 pt 15.335 px, 11.5 pt), the app's 0.004 to 0.054 px short. The page asks for
+the right line-height; Chrome rounds the font's ascent and descent to whole pixels and each half of the leading down
+to 1/64 px, and a paragraph whose own font differs from its text's loses a little more (a plain Arial line 15.3125,
+one in a Calibri paragraph 15.28). The factor the page is given (`--word-single-line`) is now Word's plus 0.002
+(`drawnLine`, word-styles.ts); heights the app works out itself keep Word's. All 24 then within -0.016 to +0.003 px.
+
+That let the report's page 13 hold its lines but not its last row: a cell's "~53 (SharePoint, … content systems)"
+wrapped to two lines where Word keeps one. The text is 282.17 px; Word's cell holds 282.67 (its column less its
+margins), the app's 281.05: the screen draws a thin side line a whole pixel and half of each comes out of the cell,
+and an automatic table took its outer lines from the columns (300 px drawn 299.36). Side lines now give back to the
+cell's left and right margins what they are drawn wider (`--cell-bl` / `--cell-br`, `--wb-w-left/right/insideV`,
+`--cell-left` / `--cell-right`), as the top and bottom ones do, and a "resize to contents" table is wider by its outer
+lines, drawn outside its columns as in Word (`--autofit-w`). The cell holds 282.5 and its text on one line. The eight
+real documents keep their page counts; differences against Word: report 186 to 156.5, policies 15.2 and 14.8 to 11.7
+and 11.8, statement of work 10.2 to 7.9, others 17.1 to 14.9 and 21.4 to 18.6; one one-page document 6.3 to 6.6.
+
+**Half-em spaces.** The form's table cells had their spaces 2 pt wider in Word. Taking the form apart in Word (one
+setting off at a time) found two that do it together: the compatibility option Balance SBCS characters and DBCS
+characters (`w:compat/w:balanceSingleByteDoubleByteWidth`) and the paragraph's `w:wordWrap="0"` (its Normal style
+lets Latin text break inside a word). Test documents then gave Word's rule: every space half an em wide (Calibri 11 pt
+5.5 pt, Arial 9 pt 4.5 pt, Arial 18 pt 9 pt), whatever the East Asian font; Japanese, Chinese, English or no language
+alike, but a run whose East Asian language is Korean keeps its font's space (so the old note, "Korean-marked runs",
+had it the wrong way round: the form's wide spaces were in runs marked `eastAsia="en-GB"`). The reader now keeps both
+(`Settings.balanceSingleByteDoubleByteWidth`, `ParagraphProperties.wordWrap`, read only; saving keeps them from the
+source), such runs carry what their spaces gain (`halfSpaceOf`, half-space.ts; a space's width from a table of common
+fonts or measured), and index.css adds it as word spacing. The form's ") 800" gap 6.00 px, Word's 6.09 (was 3.39).
+
 ## 2026-11-26
 
 ### Tables as tall as Word's, columns fitted to their words (v1.2.4)
