@@ -18,6 +18,7 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      - run: node --test .github/scripts/*.test.mjs
       - run: npm run build
 
   rust:

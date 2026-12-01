@@ -93,6 +93,9 @@ keys in the Android Keystore; touch drag-to-reorder in the panes; an AAB for Goo
 
 Items built but not yet checked in Word, Chrome or the desktop app are collected in `verify-list.md`; tick them there, do not re-check them here.
 
+- [x] **In-app updates (2026-12-01, v1.3.0):** Inkspire updates itself from the GitHub releases, as Cells
+      (`docs/release.md`, "Updates"; `changes.md`). Left: add the secrets `TAURI_SIGNING_PRIVATE_KEY` and
+      `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` to the repository, publish a release, then the checks in `verify-list.md`.
 - [x] **Fonts a document uses (2026-11-20, v0.12.0):** free fonts offered from Google Fonts on request, embedded
       fonts shown and kept, line heights read from the font file (`changes.md`). Left: Word's cloud fonts (Arial Nova,
       Aptos) can't be fetched; a downloaded font's line height uses the typical value unless it is in the table.

@@ -31,6 +31,11 @@ fn main() {
             "convert_legacy_document",
             "read_settings_file",
             "write_settings_file",
+            "update_info",
+            "update_state",
+            "update_check",
+            "update_download",
+            "update_install",
         ]),
     ))
     .expect("failed to run Tauri build script");

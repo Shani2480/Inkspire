@@ -1,3 +1,6 @@
+import { AccountUpdates } from "@/components/updates"
+import { useHelp } from "@/document/help"
+import { version as appVersion } from "../../../package.json"
 import { currentDevice } from "@/lib/device"
 import { useFeatureHints } from "@/lib/feature-hints"
 import { shownPath } from "@/lib/paths"
@@ -1209,6 +1212,19 @@ export function AccountView() {
           Signed in locally as <strong>{props.author || "Guest"}</strong>
         </p>
         <p className="backstage-muted">Cloud accounts are not connected in this build.</p>
+      </div>
+      <h2 className="account-product">Product Information</h2>
+      <AccountUpdates />
+      <div className="backstage-card account-about">
+        <h2 className="backstage-card-title">About Inkspire</h2>
+        <p className="backstage-muted">Version {appVersion}</p>
+        <button
+          type="button"
+          className="backstage-secondary-btn"
+          onClick={() => useHelp.getState().openHelp("whats-new")}
+        >
+          What&rsquo;s New
+        </button>
       </div>
     </div>
   )

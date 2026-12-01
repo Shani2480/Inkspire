@@ -77,6 +77,12 @@ export const FEATURE_HINTS: FeatureHint[] = [
     text: "Insert a 3D model and drag it to turn it and show it from any side. On a touch screen, tap it first, then drag.",
     target: "3D Models",
   },
+  {
+    id: "updates",
+    title: "New: Inkspire updates itself",
+    text: "New versions download in the background and install when you restart. Turn it off or look now under Update Options.",
+    target: "Update Options",
+  },
 ]
 
 /** The first hint not yet dismissed whose control is on screen, or none. */

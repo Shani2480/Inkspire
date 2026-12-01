@@ -5,6 +5,40 @@ wrong or missing, what changed, where (files, tests), how it was checked, and wh
 story of each feature stays in `next-todo.md` under its section; `verify-list.md` holds what still needs a check
 in Word, Chrome or the desktop app.
 
+## 2026-12-01
+
+### Inkspire updates itself (v1.3.0)
+
+Inkspire had no way to update: a new version had to be downloaded from the releases page and installed by hand, and
+the last published release was 1.0.5. It now updates itself as Cells does (same design, ported from Cells):
+
+- Desktop (`src-tauri/src/updates.rs`, Tauri's updater plugin, desktop only): one update state for every window,
+  sent as `update-state` events. The Windows setup, the macOS app and an AppImage download and install themselves; a
+  .deb (`/usr/...`) and a Flatpak (`FLATPAK_ID`) only report a newer version (the Flatpak is made from the .deb, so
+  Tauri's own bundle type would have tried `dpkg` inside the sandbox). Commands `update_info`, `update_state`,
+  `update_check`, `update_download`, `update_install` in `build.rs` and the capability; a downloaded update goes in on
+  quit on Linux and macOS.
+- Android (`AndroidUpdater.kt`, `window.InkspireUpdater`): `latest-android.json`, the `.apk` checked against its
+  SHA-256, package and version code, handed to PackageInstaller (REQUEST_INSTALL_PACKAGES). Waits for Wi-Fi.
+- Page (`src/lib/updates.ts`, `src/components/updates.tsx`): a check 15 s after start and every 12 hours from the
+  launch window, Word's message bar "UPDATE READY" with Restart Now (asks about unsaved work through
+  `confirmCloseDocument`; with other windows open it asks to close them first) and What's New, and File > Account >
+  Product Information > Inkspire Updates with Update Options (Update Now, Disable/Enable Updates, View Updates) and
+  About Inkspire with the version. A feature hint ("New: Inkspire updates itself") points at Update Options.
+  `?updates=demo` fakes an update in the browser dev build.
+- Release (`.github/workflows/release.yml`): installers signed with the updater key when the secrets
+  `TAURI_SIGNING_PRIVATE_KEY` / `_PASSWORD` are set (`.github/scripts/updater-flag.sh`), the .sig files uploaded, and the last
+  job writes `latest.json` and `latest-android.json` (`.github/scripts/update-manifests.mjs`, notes from
+  `.github/scripts/release-notes.mjs`). The Android job now builds from main (the old android branch stopped at 1.0.5). CI
+  runs `node --test .github/scripts/*.test.mjs`.
+- `tauri-commands.test.ts` read the command list only up to the first `]`, which `#[cfg(desktop)]` now has; it drops
+  attributes first.
+
+Checked: 10 new tests (`updates.test.tsx`), 2 Rust tests, 2 manifest tests; the bar and the Account page pictured in
+Chrome (desktop light and dark, phone: the menu now opens leftwards so it stays on a phone's screen). Open: the
+signing secrets must be added to the repository before the first release with updates; 1.3.0 itself is installed by
+hand, updates start from the next version. Verify list: a real update from one release to the next on each system.
+
 ## 2026-11-27
 
 ### Lines as tall as Word's, cell text wraps as in Word (v1.2.5)

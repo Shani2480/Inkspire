@@ -74,6 +74,11 @@ This file is the overview; update it in the same commit as the work.
 - ✅ 1.2.3: Word tables without cell widths sized to their text, as Word draws them, and saved without widths.
 - ✅ 1.2.5: single lines as tall as Word's (the browser's rounding given back, `drawnLine`), thin side lines of
   table cells no longer take room from the text, and Word's half-em spaces (Balance SBCS and DBCS characters).
+- ✅ 1.3.0: Inkspire updates itself from the GitHub releases (as Cells): Windows, macOS, AppImage and Android
+  download a new version and install it on Restart Now (asking to save first) or, on Linux and macOS, on quit; a
+  .deb or Flatpak only says a newer version is out. File > Account > Product Information has Inkspire Updates
+  (Update Options: Update Now, Disable/Enable Updates, View Updates) and About. Signed update files and latest.json
+  from the release workflow; Android now built from main. How it works: `docs/release.md`, "Updates".
 - ✅ 1.2.4: tables as tall as Word's (every border width, table and cell lines) and Word's columns fitted to their
   longest words; real documents 6 to 13 have no open differences left.
 - ⬜ Differences left from real documents 4 and 5 (`next-todo.md`, Word comparison 2026-11-26): Word's exact

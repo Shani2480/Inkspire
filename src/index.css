@@ -19586,3 +19586,156 @@ html.dark,
 [data-device="phone"] .feature-hint-button {
   min-height: 40px;
 }
+
+/* File > Account > Product Information: Inkspire Updates (Word's "Office Updates") and About. */
+.account-product {
+  margin: 28px 0 12px;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--app-ribbon-text, #242424);
+}
+
+.account-updates {
+  display: flex;
+  max-width: 640px;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.account-about {
+  max-width: 640px;
+  margin-top: 12px;
+}
+
+.account-about .backstage-muted {
+  margin: 0 0 12px;
+}
+
+.account-updates-icon {
+  flex: none;
+  color: var(--app-theme-primary);
+}
+
+.account-updates-icon.is-spinning {
+  animation: account-updates-spin 1.2s linear infinite;
+}
+
+@keyframes account-updates-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .account-updates-icon.is-spinning {
+    animation: none;
+  }
+}
+
+.account-updates-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.account-updates-body .backstage-muted {
+  margin: 0;
+}
+
+.account-updates-progress {
+  width: 100%;
+  height: 4px;
+  margin-top: 8px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 2px;
+  appearance: none;
+  background: var(--backstage-border);
+}
+
+.account-updates-progress::-webkit-progress-bar {
+  background: var(--backstage-border);
+}
+
+.account-updates-progress::-webkit-progress-value {
+  background: var(--app-theme-primary);
+  transition: width 200ms ease-out;
+}
+
+.account-updates-progress::-moz-progress-bar {
+  background: var(--app-theme-primary);
+}
+
+.account-updates-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.account-updates-menu {
+  position: relative;
+}
+
+.account-updates-list {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 4px);
+  /* Opens leftwards from the button's right edge, so it stays on a phone's screen. */
+  right: 0;
+  display: flex;
+  width: min(300px, calc(100vw - 48px));
+  flex-direction: column;
+  padding: 4px 0;
+  border: 1px solid var(--backstage-border);
+  border-radius: 6px;
+  background: var(--backstage-card);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+}
+
+.account-updates-list button {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 14px;
+  border: 0;
+  background: none;
+  color: var(--app-ribbon-text);
+  font-size: 13px;
+  text-align: left;
+}
+
+.account-updates-list button:hover:not(:disabled) {
+  background: var(--app-hover);
+}
+
+.account-updates-list button:disabled {
+  color: var(--app-ribbon-disabled);
+}
+
+.account-updates-list button:disabled span {
+  color: inherit;
+}
+
+.account-updates-list span {
+  color: var(--app-ribbon-muted);
+  font-size: 12px;
+}
+
+.account-updates-notes {
+  margin-top: 12px;
+  font-size: 13px;
+}
+
+.account-updates-notes summary {
+  cursor: pointer;
+}
+
+.account-updates-notes p {
+  margin: 8px 0 0;
+  white-space: pre-line;
+  line-height: 1.5;
+}
+
+.dark .account-updates-icon {
+  color: #6ea8f2;
+}

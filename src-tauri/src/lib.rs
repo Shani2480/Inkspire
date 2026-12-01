@@ -5,6 +5,8 @@ mod office;
 mod pinch;
 mod secrets;
 mod tools;
+#[cfg(desktop)]
+mod updates;
 
 use ai::{ai_key_status, cancel_ai_text, generate_ai_text, save_ai_key, test_ai_connection};
 use local_ai::{local_ai_cancel_install, local_ai_install, local_ai_remove, local_ai_status};
@@ -14,7 +16,13 @@ use std::path::{Path, PathBuf};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // Updates (src/updates.rs): the desktop only.
+    #[cfg(desktop)]
+    let builder = builder
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(updates::Updates::default());
+    builder
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
@@ -59,13 +67,26 @@ pub fn run() {
             system_defaults,
             cells_link::edit_in_cells,
             cells_link::edit_copy_modified,
-            cells_link::read_edit_copy
+            cells_link::read_edit_copy,
+            #[cfg(desktop)]
+            updates::update_info,
+            #[cfg(desktop)]
+            updates::update_state,
+            #[cfg(desktop)]
+            updates::update_check,
+            #[cfg(desktop)]
+            updates::update_download,
+            #[cfg(desktop)]
+            updates::update_install
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|_app, event| {
             if let tauri::RunEvent::Exit = event {
                 local_ai::shutdown();
+                // A downloaded update goes in place as Inkspire quits (src/updates.rs).
+                #[cfg(desktop)]
+                updates::install_on_exit(_app);
             }
         });
 }

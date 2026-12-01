@@ -84,6 +84,7 @@ import { StyleDialogs } from "@/components/style-dialogs"
 import { showEditedStyles, useStyleStore } from "@/document/styles"
 import { QuitDialog } from "@/components/quit-dialog"
 import { SaveChangesDialog } from "@/components/save-changes-dialog"
+import { UpdateBar, useUpdatesStart } from "@/components/updates"
 import { MacroPromptDialog } from "@/components/macro-prompt-dialog"
 import { ProtectDocumentDialogs } from "@/components/protect-document-dialogs"
 import { ProofingDialogs } from "@/components/proofing-dialogs"
@@ -117,6 +118,7 @@ function DocumentShell({ onReady }: WorkspaceProps) {
   useDocumentCommands()
   useAutosave()
   useCloseGuard()
+  useUpdatesStart()
   useClipboardCapture()
   const editor = useBodyEditor()
   useDocumentWindow(Boolean(editor))
@@ -314,6 +316,7 @@ function DocumentShell({ onReady }: WorkspaceProps) {
           <KeyTipsLayer />
           <QuickAccessToolbar placement="below" />
           <DocumentMessageBar />
+          <UpdateBar />
         </div>
         <div className="flex min-h-0 min-w-0 flex-1 flex-row">
           {/* Task panes sit beside the rulers, as in Word, so the rulers never run over or cover them. */}

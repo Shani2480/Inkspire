@@ -9,6 +9,20 @@ export type Release = { version: string; date: string; notes: ReleaseNote[] }
 
 export const RELEASES: Release[] = [
   {
+    version: "1.3.0",
+    date: "2026-12-01",
+    notes: [
+      {
+        title: "Inkspire updates itself",
+        text: "New versions are downloaded in the background on Windows, macOS, the Linux AppImage and Android (over Wi-Fi). A bar under the ribbon says when one is ready: Restart Now asks to save your work first, then starts the new version. On Linux and macOS it also goes in when you close Inkspire.",
+      },
+      {
+        title: "Update Options in File › Account",
+        text: "See which version you have, look for updates now, turn automatic updates off or on, and open the list of every version. A .deb or Flatpak copy is updated by your system; Inkspire only says when a newer version is out.",
+      },
+    ],
+  },
+  {
     version: "1.2.5",
     date: "2026-11-27",
     notes: [

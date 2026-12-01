@@ -118,6 +118,7 @@ class MainActivity : TauriActivity() {
   override fun onWebViewCreate(webView: WebView) {
     this.webView = webView
     webView.addJavascriptInterface(AndroidFiles(this), "InkspireFiles")
+    webView.addJavascriptInterface(AndroidUpdater(this, webView), "InkspireUpdater")
     takeOpened(intent)
     // Pinching zooms the document (the page handles two fingers), never the whole interface.
     webView.settings.setSupportZoom(false)

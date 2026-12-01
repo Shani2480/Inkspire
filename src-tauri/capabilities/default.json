@@ -44,11 +44,17 @@
     "allow-convert-legacy-document",
     "allow-read-settings-file",
     "allow-write-settings-file",
+    "allow-update-info",
+    "allow-update-state",
+    "allow-update-check",
+    "allow-update-download",
+    "allow-update-install",
     "dialog:default",
     {
       "identifier": "opener:allow-open-url",
       "allow": [
         { "url": "https://github.com/Shani2480/AiWord/*" },
+        { "url": "https://github.com/Shani2480/Inkspire/*" },
         { "url": "mailto:*" },
         { "url": "https://www.microsoft.com/en-us/download/details.aspx?id=106087" }
       ]

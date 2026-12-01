@@ -944,3 +944,17 @@ until a check fails. Collected on 2026-10-24 from the "not checked / not verifie
 
 - [ ] Desktop app (WebKitGTK): 40 single-spaced lines of Arial 10 pt end where Word's do (Word 15.335 px a line; the
       app's correction of 0.002 of the font size was measured in Chrome, WebKit may round differently).
+
+## Updates (2026-12-01, v1.3.0)
+
+Needs two published releases with the updater (1.3.0 installed by hand, then the next one).
+
+- [ ] Windows setup: the update downloads by itself, the bar says it is ready, Restart Now asks to save an unsaved
+      document, the setup runs in passive mode and the new version starts; What's New opens once.
+- [ ] macOS app: the same; and an update left downloaded goes in when Inkspire quits.
+- [ ] Linux AppImage: the same as macOS.
+- [ ] Linux .deb and Flatpak: Account says a newer version is out and that the system updates this copy; nothing
+      is downloaded.
+- [ ] Android (Pixel, OnePlus Pad): downloads on Wi-Fi only (Account offers Download on mobile data), Install Now
+      asks to allow installs from Inkspire the first time, Android installs it and Inkspire opens at the new version.
+- [ ] Restart Now with a second document window open asks to close it first.

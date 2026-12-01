@@ -9,7 +9,9 @@ const root = path.resolve(process.cwd(), "src-tauri")
 const read = (file: string) => readFileSync(path.join(root, file), "utf8")
 
 function registered() {
-  const handler = /generate_handler!\[([\s\S]*?)\]/.exec(read("src/lib.rs"))?.[1] ?? ""
+  // Attributes such as `#[cfg(desktop)]` (the updater's commands) are dropped first: their `]` would end the list.
+  const source = read("src/lib.rs").replace(/#\[[^\]]*\]/g, "")
+  const handler = /generate_handler!\[([\s\S]*?)\]/.exec(source)?.[1] ?? ""
   return handler
     .split(",")
     .map((item) => item.trim().split("::").pop() ?? "")
