@@ -2917,6 +2917,14 @@ button.line-menu-row:focus-visible {
   text-underline-offset: 2px;
 }
 
+/* A link from a Word file is drawn as its runs are formatted, as Word does: a Google Docs export underlines its
+   links in the text colour, with no Hyperlink style (its runs that have the style get its colour from it). */
+.page-editor a:has(> [data-docx-run]),
+.page-editor [data-docx-run] > a {
+  color: inherit;
+  text-decoration: none;
+}
+
 .page-editor img {
   max-width: 100%;
   height: auto;
@@ -4077,6 +4085,12 @@ button.line-menu-row:focus-visible {
   /* On the text baseline an in-line box leaves the line's descender below it, which the paginator does not count. */
   vertical-align: top;
   line-height: 0;
+}
+
+/* A picture that is a paragraph of its own is a block: its space before and after meet the next paragraph's as
+   paragraphs' do (an in-line box's margins never collapse). Centred and right-aligned ones already are. */
+.page-editor > .page-image:not(.is-line-picture) {
+  display: block;
 }
 
 .page-image.ProseMirror-selectednode {
@@ -19738,4 +19752,41 @@ html.dark,
 
 .dark .account-updates-icon {
   color: #6ea8f2;
+}
+
+/* Word's horizontal line (Borders > Horizontal Line, a VML o:hr shape): a bar its size, set by the node view. */
+.word-inline[data-rule] {
+  display: inline-block;
+  box-sizing: border-box;
+  border: 0 solid transparent;
+  vertical-align: baseline;
+}
+
+.word-inline[data-rule][style*="border-color"] {
+  border-width: 1px;
+}
+
+@media print {
+  .word-inline[data-rule] {
+    print-color-adjust: exact;
+  }
+}
+
+/*
+ * Calibri Light's stand-in where Calibri Light is not installed (word-styles.ts STAND_INS): Carlito's regular face at
+ * every weight. Calibri Light has no bold, and Word's synthetic bold of it is about as heavy and as wide as Calibri,
+ * where Carlito Bold came out heavier and 3% wider (a CV's headings, 2026-12-01).
+ */
+@font-face {
+  font-family: "Inkspire Calibri Light";
+  src: local("Carlito"), local("Carlito-Regular");
+  font-weight: 100 900;
+  font-style: normal;
+}
+
+@font-face {
+  font-family: "Inkspire Calibri Light";
+  src: local("Carlito Italic"), local("Carlito-Italic");
+  font-weight: 100 900;
+  font-style: italic;
 }

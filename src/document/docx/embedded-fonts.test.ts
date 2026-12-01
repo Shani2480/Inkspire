@@ -86,6 +86,25 @@ describe("fonts embedded in a Word document (17.8.1)", () => {
     expect([...faces[0]!.data]).toEqual([...font])
   })
 
+  it("go to their own font when the font before it is self-closed, as Google Docs writes it", () => {
+    const font = tinyFont()
+    const zero = "{00000000-0000-0000-0000-000000000000}"
+    const table =
+      '<w:fonts xmlns:w="w" xmlns:r="r"><w:font w:name="Arial"/><w:font w:name="Helvetica Neue">' +
+      `<w:embedRegular w:fontKey="${zero}" r:id="rId1" w:subsetted="0"/></w:font></w:fonts>`
+    const doc = documentWith(
+      [
+        { name: "/word/fontTable.xml", data: new TextEncoder().encode(table) },
+        { name: "/word/fonts/HelveticaNeue-regular.ttf", data: font },
+      ],
+      [{ id: "rId1", target: "fonts/HelveticaNeue-regular.ttf" }],
+    )
+    const faces = embeddedFonts(doc)
+    expect(faces.map((face) => face.family)).toEqual(["Helvetica Neue"])
+    // An all-zero key leaves the font as it is (Google Docs does not obfuscate).
+    expect([...faces[0]!.data]).toEqual([...font])
+  })
+
   it("XOR the first 32 bytes with the key read from its end, and leave the rest", () => {
     const data = new Uint8Array(40)
     const out = deobfuscateFont(data, KEY)!

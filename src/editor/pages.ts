@@ -1986,7 +1986,51 @@ function layoutPages(view: EditorView, measureCache: Map<number, MeasureCacheEnt
     return dom instanceof HTMLElement ? Number.parseFloat(getComputedStyle(dom).lineHeight) || 0 : 0
   }
 
+  /**
+   * Objects that move with text wait for their paragraph, the block after them: when it starts the next page (it
+   * did not fit the rest of this one), they go with it, as in Word (a letter's second box and background).
+   */
+  const awaiting: {
+    placement: { pos: number; page: number; y: number }
+    node: ProseNode
+    band: PendingBand | null
+    top: number
+  }[] = []
   const visit = (node: ProseNode, pos: number, following: () => number = () => 0) => {
+    if (awaiting.length === 0 || isFloating(node)) {
+      visitBlock(node, pos, following)
+      return
+    }
+    const waiting = awaiting.splice(0)
+    const before = breaks.length
+    visitBlock(node, pos, following)
+    const moved = breaks.slice(before).findIndex((item) => item.pos <= pos + 1)
+    if (moved < 0) {
+      return
+    }
+    const page = before + moved + 2
+    for (const item of waiting) {
+      const { placement } = item
+      if (placement.page >= page) {
+        continue
+      }
+      // From the top margin it keeps its place; with its paragraph, it is offset from the new page's top.
+      const dy = Number(item.node.attrs.dy) || 0
+      placement.y = item.node.attrs.relative === "margin" ? placement.y : Math.max(item.top, Math.round(dy))
+      placement.page = page
+      if (item.band) {
+        const at = pending.indexOf(item.band)
+        if (at >= 0) {
+          pending.splice(at, 1)
+        }
+        const band = bandFor(view, item.node, placement.pos, page, placement.y, contentHeight, contentWidth)
+        if (band) {
+          pending.push(band)
+        }
+      }
+    }
+  }
+  const visitBlock = (node: ProseNode, pos: number, following: () => number = () => 0) => {
     if (node.type.name === "sectionBreak") {
       const kind = String(node.attrs.kind || "nextPage")
       if (kind === "continuous") {
@@ -2084,12 +2128,17 @@ function layoutPages(view: EditorView, measureCache: Map<number, MeasureCacheEnt
         const page = breaks.length + 1
         // `used` already holds the bottom margin of the block above, which the next block's top margin collapses into.
         const from = node.attrs.relative === "margin" ? 0 : used
-        const y = Math.max(0, Math.min(contentHeight - 8, Math.round(from + (Number(node.attrs.dy) || 0))))
-        placements.push({ pos, page, y })
+        // One placed from the top margin may sit above it, up to the page's edge (a full-page background picture
+        // Word anchors to the page); one moving with its paragraph stays between the margins.
+        const top = node.attrs.relative === "margin" ? -sectionMetrics[section]!.marginTop : 0
+        const y = Math.max(top, Math.min(contentHeight - 8, Math.round(from + (Number(node.attrs.dy) || 0))))
+        const placement = { pos, page, y }
+        placements.push(placement)
         const band = bandFor(view, node, pos, page, y, contentHeight, contentWidth)
         if (band) {
           pending.push(band)
         }
+        awaiting.push({ placement, node, band, top })
       }
       return
     }
@@ -2127,7 +2176,8 @@ function layoutPages(view: EditorView, measureCache: Map<number, MeasureCacheEnt
         hit.top,
         hit.bottom,
         node.isTextblock ? hit.bottom : 0,
-        node.isTextblock ? hit.top : 0,
+        // A list's top margin is its first paragraph's space before (a numbered heading), dropped as a paragraph's.
+        node.isTextblock || isList(node) ? hit.top : 0,
       )
       return
     }
@@ -2163,7 +2213,7 @@ function layoutPages(view: EditorView, measureCache: Map<number, MeasureCacheEnt
       // Only cache whole-container heights when the block stays intact on one page.
       if (fitsPage && (unequal || !overruns(height, top))) {
         remember(pos, { kind: "block", node, height, top, bottom })
-        placeBlock(pos, height, top, bottom)
+        placeBlock(pos, height, top, bottom, 0, isList(node) ? top : 0)
         return
       }
       measureCount += 1
@@ -2965,8 +3015,10 @@ function rowCellLines(view: EditorView | null, row: HTMLTableRowElement): CellLi
       const foot =
         next?.block === line.block
           ? next.top
-          : // Its padding included: a paragraph trimmed to its text is padded back to Word's line (line-lead.ts).
-            at(line.block.getBoundingClientRect().bottom)
+          : // Its padding included: a paragraph trimmed to its text is padded back to Word's line (line-lead.ts). Its
+            // space after too: Word moved a row on whose first line fit but not with its space after, and broke it
+            // there once the space after was 0 (checked 2026-12-01).
+            at(line.block.getBoundingClientRect().bottom) + (parseFloat(getComputedStyle(line.block).marginBottom) || 0)
       line.bottom = Math.max(line.bottom, foot)
     })
     const style = getComputedStyle(cell)
@@ -3000,6 +3052,10 @@ function containsPageBreak(node: ProseNode) {
     }
   })
   return found
+}
+
+function isList(node: ProseNode) {
+  return node.type.name === "bulletList" || node.type.name === "orderedList"
 }
 
 function isContainer(node: ProseNode) {

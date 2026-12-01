@@ -38,9 +38,12 @@ they do in Word, and Word opens Inkspire's saves as they were.
    save as the original. _Met on 2026-11-20 (77 of 77)._
 2. **Real documents look as in Word:** a set of at least 20 real, varied documents (letters, forms, contracts,
    reports, a thesis, a CV, documents from Google Docs and LibreOffice) is compared page by page with Word. Every
-   difference is fixed or listed under known limits. _Not met: 13 real documents so far (2026-11-26: the contract and the form, then eight more, all with Word's page count; their bugs fixed but those listed below)._
+   difference is fixed or listed under known limits. _Met on 2026-12-01: 20 real documents (seven public ones added:
+   a government form and two letters, a CV, a Google Docs résumé, a thesis and a LibreOffice manual); all but the manual
+   have Word's page count (it has 132 for Word's 129); what is left is listed under "Known limits" below._
 3. **Checked where it runs:** the core items of `verify-list.md` (open, type, format, table, picture, save, print)
-   are ticked in the desktop app on Linux and Windows and on an Android phone and tablet. _Partly met: the Android tablet (OnePlus Pad), the phone (Pixel) and the Linux desktop app pass (2026-11-20); Windows is open._
+   are ticked in the desktop app on Linux and Windows and on an Android phone and tablet. _Partly met: the Android tablet (OnePlus Pad), the phone (Pixel) and the Linux desktop app pass (2026-11-20); Windows is open. The Word VM runs
+   its programs as SYSTEM, where the app's WebView2 window cannot start: the check needs a signed-in Windows session._
 4. **Tests, typecheck, lint and the Open XML validator are clean.** _Met._
 
 ## Open bugs found on real documents (2026-11-20)
@@ -56,3 +59,19 @@ they do in Word, and Word opens Inkspire's saves as they were.
 - ~~Word squeezes a justified line's spaces to fit a word; the app only stretches them (one line on a contract moves
   to the next page).~~ Mostly fixed in 1.1.3: an allowance of two spaces a line (96 of 120 test paragraphs break as
   Word's; Word's own limit varies with the text), and the contract's pages all hold Word's lines.
+
+## Known limits from the 20-document set (2026-12-01)
+
+- Running headers made of STYLEREF fields show the text the file stored, not each page's heading (the manual).
+- A header taller than the top margin: Word moves the body down below it; the app keeps the body at the margin
+  (the manual's pages, a résumé with a 0 top margin 19 px off). The main reason the manual has 132 pages.
+- Paragraph spacing, line spacing and list numbers inside Word text boxes are not drawn (the app's text box holds
+  one run of text; a letter's address box).
+- Shapes in line with text (`wp:inline` with a `wps:wsp`) are kept and saved but not drawn (the thesis's grey
+  placeholder boxes on its List of Figures and figure pages).
+- Fonts that are not installed use metric stand-ins (Verdana in DejaVu Sans, Calibri Light in Carlito): titles can
+  wrap a word differently.
+- Table borders thinner than a pixel are drawn a pixel wide: about 0.7 px a bordered box, so a page full of boxes
+  can end one paragraph differently from Word (the form's pages 8 and 9; Word fits that paragraph with 2 px to spare).
+- Saving the manual: a floating picture in a paragraph with equations goes back at the start of its paragraph, and
+  one picture group moves; Word shows the saved file in 130 pages (pages 1 to 29 the same as the original).

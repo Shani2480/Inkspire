@@ -56,16 +56,22 @@ This file is the overview; update it in the same commit as the work.
 
 ## In progress
 
-- 🔄 1.0 release candidate: scope and criteria in `docs/V1_SCOPE.md` (draft). Open: a 20-document real-world set
-  compared with Word (13 so far; open differences in `V1_SCOPE.md`), the core desktop and Android checks (tablet checks run on
-  the OnePlus Pad 2026-11-20: all pass after the v0.12.1 fixes; phone checked on the Pixel and the Linux desktop app 2026-11-20; Windows still to do). Released as
+- 🔄 1.0 release candidate: scope and criteria in `docs/V1_SCOPE.md` (draft). The 20-document real-world set is
+  compared with Word (met 2026-12-01; what is left is under Known limits there). Open: the Windows desktop check
+  (tablet checks run on the OnePlus Pad 2026-11-20: all pass after the v0.12.1 fixes; phone checked on the Pixel and
+  the Linux desktop app 2026-11-20; the Word VM cannot show the app's window, so Windows needs a signed-in session). Released as
   1.0.1 (2026-11-20, the version chosen for 1.0); the criteria in `V1_SCOPE.md` left open are tracked for 1.0.x.
 - 🔄 Word comparison follow-ups (`next-todo.md`, "Word comparison"): what is left is screen-only drawing in the
   captures and the items under Later.
 
 ## Next
 
-- ⬜ The 1.0 criteria left open (In progress above): more real-world documents compared with Word, the Windows check.
+- ⬜ The 1.0 criterion left open (In progress above): the Windows check.
+- ✅ 1.3.1: seven public documents compared with Word (20 in all): heading indents, numbered headings, Google Docs
+  fonts, Verdana's line, links, superscripts, horizontal lines, page-top and table-row breaks as Word's; files from
+  old Word and LibreOffice save again (unreferenced parts, free ids, shared pictures, compatibility mode kept).
+- ⬜ From the 20 documents (`V1_SCOPE.md`, Known limits): the body below a tall header, STYLEREF headers per page,
+  paragraph formatting in text boxes, in-line shapes drawn.
 - ✅ 1.2.1: tables break across pages as Word's (widow control in cells, no lone header row), hairline borders as
   tall as Word's (1/8 pt borders, Word's exact cell margins), no drift from rounded TOC rows or whole-pixel text
   boxes, right tabs in footers kept on the line.
@@ -100,3 +106,4 @@ This file is the overview; update it in the same commit as the work.
   a little differently from Word.
 - The desktop build paints nothing on a headless display; desktop-only checks go to `verify-list.md`.
 - Saving .odt and .rtf needs the desktop app (pandoc); .doc is not opened.
+- Differences left on real documents are listed in `docs/V1_SCOPE.md` (Known limits from the 20-document set).

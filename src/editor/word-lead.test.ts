@@ -31,6 +31,18 @@ describe("Word's line placement after an edit", () => {
   })
 })
 
+describe("a line of tabs alone", () => {
+  it("is as tall as its tabs' runs, as in Word", () => {
+    editor = new Editor({
+      extensions: createExtensions().filter((extension) => extension.name !== "spellcheck"),
+      content: '<p><span style="font-size: 14pt"><span data-tab="1"></span><span data-tab="1"></span></span></p>',
+    })
+    const paragraph = editor.view.dom.querySelector("p")!
+    expect(editor.state.doc.firstChild!.firstChild!.type.name).toBe("docTab")
+    expect(paragraph.style.fontSize).toBe("14pt")
+  })
+})
+
 describe("the on-screen keyboard", () => {
   it("stays down while an object is selected on a phone or tablet, not on a desktop or in text", async () => {
     const { keyboardMode } = await import("@/editor/object-keyboard")

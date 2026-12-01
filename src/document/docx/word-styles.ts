@@ -155,7 +155,9 @@ const NO_THEME: ThemeFonts = {
  */
 const STAND_INS: Record<string, string[]> = {
   calibri: ["Carlito"],
-  "calibri light": ["Carlito"],
+  // Bold Calibri Light is Word's synthetic bold, about as heavy and as wide as Calibri: the alias (index.css) draws
+  // Carlito's regular face at every weight.
+  "calibri light": ["Inkspire Calibri Light", "Carlito"],
   cambria: ["Caladea"],
   arial: ["Liberation Sans", "Arimo"],
   "times new roman": ["Liberation Serif", "Tinos"],
@@ -164,6 +166,8 @@ const STAND_INS: Record<string, string[]> = {
   "aptos display": ["Carlito"],
   // Within half a percent of Arial Nova Cond's widths (Android has it as sans-serif-condensed).
   "arial nova cond": ["Roboto Condensed", "sans-serif-condensed"],
+  // Verdana's sister design (Bitstream Vera): words within half a percent of Verdana's widths in Word (2026-12-01).
+  verdana: ["DejaVu Sans"],
   // Same widths as Arial Narrow (Helvetica Narrow's metrics).
   "arial narrow": ["Liberation Sans Narrow", "Nimbus Sans Narrow"],
 }
@@ -187,7 +191,8 @@ const SINGLE_LINE: Record<string, number> = {
   "liberation serif": 1.15,
   "courier new": 1.13,
   georgia: 1.14,
-  verdana: 1.22,
+  // Its ascent and descent (2059 + 430 of 2048): Word's 9 pt lines at 1.15 were 16.75 to 16.8 px apart (2026-12-01).
+  verdana: 1.2153,
   tahoma: 1.21,
   "segoe ui": 1.33,
   garamond: 1.12,
@@ -704,7 +709,9 @@ export function documentStyleSheet(doc: WordDocument, themeFonts?: ThemeFonts): 
       style.type === "paragraph" && resolveStyle(style.id, styles, defaults).pPr.contextualSpacing === true
     if (fromStyle || direct.has(style.id)) {
       const heading = /^Heading([1-6])$/i.exec(style.id)?.[1]
-      const same = heading ? `h${heading}` : `p[data-word-style="${cssString(style.id)}"]`
+      const same = heading
+        ? `:is(h${heading}, p[data-word-style="${cssString(style.id)}"])`
+        : `p[data-word-style="${cssString(style.id)}"]`
       css.push(...contextualRules(page, same, fromStyle))
     }
     if (style.type === "paragraph" && style.id !== normal?.id) {
@@ -719,11 +726,15 @@ export function documentStyleSheet(doc: WordDocument, themeFonts?: ThemeFonts): 
         ...paragraphCss(resolved.pPr, true, own, theme.colors),
       ]
       const heading = /^Heading([1-6])$/i.exec(style.id)?.[1]
-      const selector = heading ? `${page} h${heading}` : `${page} p[data-word-style="${cssString(style.id)}"]`
+      // A numbered heading is a paragraph in its list (project.ts), drawn in its style too.
+      const selector = heading
+        ? `${page} h${heading}, ${page} p[data-word-style="${cssString(style.id)}"]`
+        : `${page} p[data-word-style="${cssString(style.id)}"]`
       css.push(rule(selector, declarations))
-      if (!heading) {
-        css.push(rule(`${page} :not(li) > p[data-word-style="${cssString(style.id)}"]`, indentCss(resolved.pPr)))
-      }
+      // A heading style's indent too (Google Docs indents its Heading 2 entries under the Heading 1 rule).
+      const target = heading ? `h${heading}` : `p[data-word-style="${cssString(style.id)}"]`
+      // `:not(li > *)`, not `:not(li) >`: a block at the top sits right in .page-editor, which `:not(li)` cannot be.
+      css.push(rule(`${page} ${target}:not(li > *)`, indentCss(resolved.pPr)))
     } else if (style.type === "table") {
       css.push(...tableStyleCss(page, style, styles, theme, line))
     } else if (style.type === "character") {

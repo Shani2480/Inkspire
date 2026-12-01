@@ -31,7 +31,7 @@ import { decodeXml, escapeXml } from "@/document/docx/xml"
 import { WORD_HIGHLIGHTS, readWordShape, schemeColors, shapeLook, wordShapeMark } from "@/document/docx/shape-import"
 import { wordShapeGraphic } from "@/document/docx/shape-write"
 import { boxLink, readWordTextBox, textBoxMark, wordTextBoxGraphic } from "@/document/docx/word-text-box"
-import { inlinesXml, looseParagraphsXml } from "@/document/docx/wml-write"
+import { inlinesXml, looseParagraphsXml, usedRelIds } from "@/document/docx/wml-write"
 import { diagramDataRelId, diagramDrawingRelId, renderDiagramDrawing } from "@/document/docx/smartart-import"
 import {
   DIAGRAM_NS,
@@ -359,6 +359,11 @@ function runHtml(run: Run, ctx: Projection) {
   const model = modelPictureHtml(run, ctx)
   if (model) {
     return wrapComments(withDocPr(model, run), ctx)
+  }
+  const rule = run.content.find((item) => item.kind === "drawing" && item.rule)
+  if (rule?.kind === "drawing" && rule.rule) {
+    // Word's horizontal line: drawn as a bar of its size, saved as written.
+    return wrapComments(atomHtml("raw", [run], "", { "data-rule": JSON.stringify(rule.rule) }), ctx)
   }
   if (run.content.some((item) => item.kind === "drawing" && !mediaFor(ctx.doc, item.relId))) {
     // Shapes and text boxes have no picture to show; keep them whole and show their text.
@@ -1143,13 +1148,14 @@ function citationHtml(inline: Extract<Inline, { kind: "raw" }>) {
   return `<span ${attrs.join(" ")}>${escapeHtml(text)}</span>`
 }
 
-function atomHtml(role: string, payload: unknown, text: string) {
+function atomHtml(role: string, payload: unknown, text: string, extra: Record<string, string> = {}) {
   const tag = role === "note" ? "sup" : "span"
   const attrs = [
     "data-word-inline",
     `data-role="${role}"`,
     `data-payload="${escapeHtml(JSON.stringify(payload))}"`,
     `data-text="${escapeHtml(text)}"`,
+    ...Object.entries(extra).map(([name, value]) => `${name}="${escapeHtml(value)}"`),
   ]
   const page = role === "field" ? pageFieldOf(payload) : ""
   if (page) {
@@ -1442,7 +1448,8 @@ export function floatingLayout(
   const result: FloatingLayout = {
     wrap: layout.wrap === "none" ? (layout.behind ? "behind" : "front") : layout.wrap,
     x: Math.round(x),
-    dy: Math.round(fromParagraph ? dy : Math.max(0, dy)),
+    // From the page's top edge at the least: an object Word places above the top margin stays there.
+    dy: Math.round(fromParagraph ? dy : Math.max(-box.marginTop, dy)),
     relative: fromParagraph ? "paragraph" : "margin",
     z: Math.max(1, Math.min(9999, layout.z ?? 1)),
   }
@@ -1801,6 +1808,8 @@ export type InlineBuild = {
   usedParts?: Set<string>
   /** The parts the reader keeps whole (a 3-D model's `.glb`), to carry a model into the app's own picture. */
   preserved?: PreservedPackage
+  /** The opened document, whose relationship ids a new part keeps clear of (`newRelId`). */
+  source?: WordDocument | null
   /** The editor's bookmarks written so far: the next free id and the names used (each written once). */
   bookmarks?: { next: number; names: Set<string> }
   /** Footnotes and endnotes made in the editor, in order, with the ids their references were given. */
@@ -2542,7 +2551,7 @@ function sheetRun(node: JsonNode, figure: JsonNode, build: InlineBuild): Run | n
     typeof figure.attrs?.workbook === "string" && figure.attrs.workbookGrid === grid ? figure.attrs.workbook : ""
   const workbook = kept ? Uint8Array.from(atob(kept), (char) => char.charCodeAt(0)) : sheetWorkbook(cells)
   const { relId: imageRelId, id } = addPicture(build, decoded)
-  const packageRelId = `rId${20 + build.media.length}`
+  const packageRelId = newRelId(build)
   const workbookName = freePartName(build, (index) => `/word/embeddings/Microsoft_Excel_Worksheet${index}.xlsx`)
   build.media.push({
     relId: packageRelId,
@@ -2579,9 +2588,38 @@ function sheetRun(node: JsonNode, figure: JsonNode, build: InlineBuild): Run | n
   }
 }
 
+/**
+ * A relationship id for a new part: past the ones the saved document keeps (its pictures, and the parts kept whole),
+ * so a picture the save makes never takes an id the file already uses (a tutorial with 448 had clashes with a
+ * picture and a header).
+ */
+const sourceRelIds = new WeakMap<WordDocument, Set<string>>()
+
+function newRelId(build: InlineBuild) {
+  let source = build.source ? sourceRelIds.get(build.source) : undefined
+  if (build.source && !source) {
+    source = usedRelIds(build.source)
+    sourceRelIds.set(build.source, source)
+  }
+  const used = new Set(source)
+  for (const item of build.media) {
+    used.add(item.relId)
+  }
+  for (const group of build.preserved?.relationships ?? []) {
+    for (const item of group.items) {
+      used.add(item.id)
+    }
+  }
+  let number = 20 + build.media.length
+  while (used.has(`rId${number}`)) {
+    number += 1
+  }
+  return `rId${number}`
+}
+
 /** A new picture part for the saved file, with the relationship that points to it. */
 function addPicture(build: InlineBuild, decoded: NonNullable<ReturnType<typeof decodeDataUrl>>) {
-  const relId = `rId${20 + build.media.length}`
+  const relId = newRelId(build)
   const fileExtension = decoded.type === "jpg" ? "jpg" : decoded.type
   // The next free picture number: Word's own may skip some (image1 gone, image2 kept).
   const taken = (number: number) => {
@@ -2730,7 +2768,7 @@ function smartArtRun(node: JsonNode, figure: JsonNode, object: string, build: In
     : []
   const add = (part: keyof typeof DIAGRAM_PARTS, data: Uint8Array) => {
     const kind = DIAGRAM_PARTS[part]
-    const relId = `rId${20 + build.media.length}`
+    const relId = newRelId(build)
     const name = freePartName(build, (index) => `/word/diagrams/${kind.file}${index}.xml`)
     build.media.push({
       relId,
@@ -3001,7 +3039,7 @@ function chartRun(node: JsonNode, figure: JsonNode, object: string, build: Inlin
   if (spec.type === "map") {
     return wordMapRun(node, spec, object, drawing, build)
   }
-  const relId = `rId${20 + build.media.length}`
+  const relId = newRelId(build)
   const id = build.picture
   build.picture += 1
   const chartName = freePartName(build, (index) => `/word/charts/chart${index}.xml`)
@@ -3076,7 +3114,7 @@ function chartExChoice(
   fallback: string,
   geography?: string,
 ) {
-  const exRelId = `rId${20 + build.media.length}`
+  const exRelId = newRelId(build)
   const exName = freePartName(build, (index) => `/word/charts/chartEx${index}.xml`)
   const exWorkbook = freePartName(build, (index) => `/word/embeddings/Microsoft_Excel_Worksheet${index}.xlsx`)
   build.media.push({

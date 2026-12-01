@@ -271,6 +271,14 @@ function writeStory(ref: HeaderFooterRef, styles: StyleCatalog) {
 
 type PackPart = { name: string; contentType: string; data: Uint8Array }
 
+/**
+ * Every relationship id the document's main part uses: its headers and footers, notes, comments, pictures, links and
+ * the parts kept whole. A part the save adds takes an id outside them.
+ */
+export function usedRelIds(doc: WordDocument) {
+  return new Set([...collectStories(doc).map((story) => story.relId), ...rememberedIds(doc)])
+}
+
 function rememberedIds(doc: WordDocument) {
   return [
     doc.footnotes?.relId,
@@ -290,7 +298,10 @@ function rememberedIds(doc: WordDocument) {
 function addMedia(parts: PackPart[], relationships: OpcRelationship[], media: MediaPart[] | undefined) {
   const groups: { source: string; items: OpcRelationship[] }[] = []
   for (const item of media ?? []) {
-    parts.push({ name: item.name, contentType: item.contentType, data: item.data })
+    // One file can be the target of two relationships (LibreOffice points two ids at a picture it uses twice).
+    if (!parts.some((part) => part.name.toLowerCase() === item.name.toLowerCase())) {
+      parts.push({ name: item.name, contentType: item.contentType, data: item.data })
+    }
     relationships.push({
       id: item.relId,
       type: item.type,
@@ -1719,7 +1730,10 @@ function writeProtectionXml(source: string | undefined, recommended: boolean) {
   return all ? `<w:writeProtection ${all}/>` : ""
 }
 
-/** Writes compatibilityMode 15 and keeps every other compat setting from the source. */
+/**
+ * Keeps the source's compat settings and its compatibility mode, as Word does when it saves (only Convert raises it):
+ * a LibreOffice file in mode 12 raised to 15 laid out three pages longer in Word. A file without one is given 15.
+ */
 function writeCompat(source: string | undefined) {
   const mode = `<w:compatSetting w:name="compatibilityMode" w:uri="${COMPATIBILITY_URI}" w:val="15"/>`
   if (!source || /^<w:compat\s*\/>$/.test(source)) {
@@ -1727,7 +1741,7 @@ function writeCompat(source: string | undefined) {
   }
   const existing = /<w:compatSetting\b[^>]*w:name="compatibilityMode"[^>]*\/>/
   if (existing.test(source)) {
-    return source.replace(existing, mode)
+    return source
   }
   return source.replace(/<\/w:compat>$/, `${mode}</w:compat>`)
 }

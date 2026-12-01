@@ -48,7 +48,9 @@ async function roundTrip(id: string) {
   const second = await writtenParts(readDocument(saved))
   expect(second).toEqual(first)
   expect(first.settings).toContain('w:name="compatibilityMode"')
-  expect(first.settings).toContain('w:val="15"')
+  // The file's own compatibility mode, as Word keeps it on saving; 15 for a file without one.
+  const mode = read.settings.compatibilityMode ?? 15
+  expect(first.settings).toMatch(new RegExp(`w:name="compatibilityMode"[^>]*w:val="${mode}"`))
   expect(first.document).toContain("<w:sectPr>")
   const root = first.document.split("\r\n")[1] ?? ""
   expect(root.startsWith("<w:document")).toBe(true)

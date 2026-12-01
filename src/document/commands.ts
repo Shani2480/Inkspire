@@ -343,8 +343,10 @@ function applyEditorHtml(
   })
   restoreObjects(editor)
   // The cursor starts at the top of the document, as in Word, not where the content was put in (its end): a document
-  // ending in a table showed the table's toolbar over the first page on a phone.
-  editor.view.dispatch(editor.state.tr.setSelection(Selection.atStart(editor.state.doc)).setMeta("addToHistory", false))
+  // ending in a table showed the table's toolbar over the first page on a phone. In text: a document starting with a
+  // floating picture (a letter's background) opened with the picture selected.
+  const start = Selection.findFrom(editor.state.doc.resolve(0), 1, true) ?? Selection.atStart(editor.state.doc)
+  editor.view.dispatch(editor.state.tr.setSelection(start).setMeta("addToHistory", false))
   useDocumentStore.getState().markOpened(path, editor.getHTML(), { ...emptyChrome(), ...chrome }, fileName, props)
   // However the file arrived (dropped, recent list, opened from the system), show it rather than the File menu.
   useBackstage.getState().closeBackstage()

@@ -390,7 +390,15 @@ export type RunContent =
       object?: string
       /** A text box's paragraphs (`w:txbxContent` of the wps Choice), when they are paragraphs of text only. */
       boxParagraphs?: Paragraph[]
+      /** A horizontal line (Borders > Horizontal Line: a VML v:rect with o:hr), drawn as a bar. */
+      rule?: HorizontalRule
     }
+
+/**
+ * Word's horizontal line: `widthPt` wide, or `pct` tenths of a percent of the column when set (o:hrpct), `heightPt`
+ * tall, solid in `color` (o:hrnoshade) or Word's grey groove otherwise.
+ */
+export type HorizontalRule = { widthPt?: number; pct?: number; heightPt: number; color?: string; shaded: boolean }
 
 /** One axis of a wp:anchor position: an offset in EMU or an alignment, measured from `from`. */
 export type AnchorAxis = { from: string; offset?: number; align?: string }

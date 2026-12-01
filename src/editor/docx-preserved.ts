@@ -1,3 +1,4 @@
+import type { HorizontalRule } from "@/document/docx/model"
 import { currentNoteLabels, watchNoteLabel } from "@/editor/note-labels"
 import { Mark, Node, mergeAttributes } from "@tiptap/core"
 import { paintField, preservedFieldCode } from "@/editor/field-codes"
@@ -44,6 +45,12 @@ export const WordInline = Node.create({
         renderHTML: (attributes: { pageField?: string }) =>
           attributes.pageField ? { "data-page-field": attributes.pageField } : {},
       },
+      /** Word's horizontal line (a VML o:hr rectangle): its size and colour as JSON (`HorizontalRule`). */
+      rule: {
+        default: "",
+        parseHTML: (element: HTMLElement) => element.getAttribute("data-rule") ?? "",
+        renderHTML: (attributes: { rule?: string }) => (attributes.rule ? { "data-rule": attributes.rule } : {}),
+      },
     }
   },
 
@@ -87,6 +94,7 @@ export const WordInline = Node.create({
         } else {
           dom.removeAttribute("data-page-field")
         }
+        paintRule(dom, String(current.attrs.rule ?? ""))
         if (role === "field") {
           // The result in a span of its own, and the code beside it, for Show field codes (Alt+F9).
           paintField(dom, text, preservedFieldCode(payload))
@@ -120,6 +128,36 @@ export const WordInline = Node.create({
     }
   },
 })
+
+/**
+ * Word's horizontal line as a bar of its size: points wide (or a share of the column), points tall, solid in its
+ * colour, or Word's grey groove when it is shaded. Anything else drawn in the span is cleared.
+ */
+function paintRule(dom: HTMLElement, json: string) {
+  let rule: HorizontalRule | null
+  try {
+    rule = json ? (JSON.parse(json) as HorizontalRule) : null
+  } catch {
+    rule = null
+  }
+  if (!rule) {
+    if (dom.hasAttribute("data-rule")) {
+      dom.removeAttribute("data-rule")
+      dom.removeAttribute("style")
+    }
+    return
+  }
+  dom.setAttribute("data-rule", json)
+  dom.style.width = rule.pct ? `${rule.pct / 10}%` : `${rule.widthPt ?? 0}pt`
+  dom.style.height = `${rule.heightPt}pt`
+  const color = rule.color && /^(#[0-9a-f]{3,8}|[a-z]+)$/i.test(rule.color) ? rule.color : "#a0a0a0"
+  if (rule.shaded) {
+    dom.style.background = "transparent"
+    dom.style.borderColor = "#a0a0a0 #e3e3e3 #e3e3e3 #a0a0a0"
+  } else {
+    dom.style.background = color
+  }
+}
 
 /** Markup a Word block shows, without anything that could run or navigate. */
 function shownMarkup(html: string) {

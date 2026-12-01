@@ -39,14 +39,22 @@ export function leadOf(
   let tall = false
   const sizes = new Set<string | undefined>()
   const families = new Set<string | undefined>()
+  // A line of tabs alone is as tall as the tabs' runs (a letter's 14 pt line of tabs, checked in Word 2026-12-01).
+  const tabSizes = new Set<string | undefined>()
+  const tabFamilies = new Set<string | undefined>()
+  const fontOf = (node: ProseNode, into: [Set<string | undefined>, Set<string | undefined>]) => {
+    const style = node.marks.find((mark) => mark.type.name === "textStyle")
+    into[0].add((style?.attrs.fontSize as string | null | undefined) || undefined)
+    into[1].add((style?.attrs.fontFamily as string | null | undefined) || undefined)
+  }
   block.descendants((node) => {
     if (tall) {
       return false
     }
     if (node.isText) {
-      const style = node.marks.find((mark) => mark.type.name === "textStyle")
-      sizes.add((style?.attrs.fontSize as string | null | undefined) || undefined)
-      families.add((style?.attrs.fontFamily as string | null | undefined) || undefined)
+      fontOf(node, [sizes, families])
+    } else if (node.type.name === "docTab") {
+      fontOf(node, [tabSizes, tabFamilies])
     } else if (node.isInline && !TEXT_LIKE.has(node.type.name) && !isFloating(node)) {
       tall = true
     }
@@ -54,6 +62,10 @@ export function leadOf(
   })
   if (tall) {
     return { tall: true }
+  }
+  if (sizes.size === 0 && families.size === 0) {
+    for (const size of tabSizes) sizes.add(size)
+    for (const family of tabFamilies) families.add(family)
   }
   if (sizes.size > 1 || families.size > 1) {
     // Only text of different sizes or fonts: each run is placed as Word does (document/line-lead.ts

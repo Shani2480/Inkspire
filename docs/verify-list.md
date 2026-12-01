@@ -7,6 +7,9 @@ until a check fails. Collected on 2026-10-24 from the "not checked / not verifie
 
 ## Needs Microsoft Word (open the saved .docx in Word)
 
+- [x] **1.3.1 saves of the public documents in Word (2026-12-01)** — the form, a letter, the CV, the résumé, the
+      thesis and the LibreOffice manual open in Word after a save with their page counts (the manual 130 for 129,
+      see `V1_SCOPE.md`); 0 new validator errors (the manual keeps LibreOffice's own 23).
 - [x] **Stock photos and alt text in Word (2026-11-16)** — the photos show; Word keeps their descriptions when it saves.
 - [x] **Quick Tables and app-made tables in Word (2026-11-16)** — the seven built-ins render across the text width
       with their lines, shading and cell margins, as in the app; 0 validator errors.
@@ -391,6 +394,9 @@ until a check fails. Collected on 2026-10-24 from the "not checked / not verifie
       wraps at its width; a floating picture on a landscape page stays on it.
 
 ## Needs the desktop app (Tauri build)
+
+- [ ] **1.3.1 on Windows (desktop app, a signed-in session)** — the core items: open, type, format, a table, a
+      picture, save and print. The Word VM runs programs as SYSTEM, where WebView2 cannot open the app's window.
 
 - [ ] **1.2.0 in the desktop app and on the tablet** — a document with a dirty table of contents fills it on opening
       and splits it across pages; a footer with a right tab shows the page number at the right margin.

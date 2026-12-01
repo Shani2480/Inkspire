@@ -82,6 +82,7 @@ import {
   type PageBorders,
   type SectionProps,
   type PageNumbering,
+  type HorizontalRule,
   type LevelOverride,
   type PictureBullet,
   type Settings,
@@ -1002,6 +1003,10 @@ function drawingContent(node: MarkupNode, raw: RawCursor): RunContent {
   if (cy !== undefined) {
     content.cy = cy
   }
+  const rule = node.local === "pict" ? horizontalRule(node) : undefined
+  if (rule) {
+    content.rule = rule
+  }
   const xfrm = descendant(node, "xfrm")
   const rot = readInt(anyAttr(xfrm, "rot"))
   if (rot) {
@@ -1144,6 +1149,48 @@ function descendant(node: MarkupNode, local: string): MarkupNode | undefined {
     }
   }
   return undefined
+}
+
+/**
+ * Word's horizontal line (Borders > Horizontal Line), a VML rectangle marked o:hr="t": its width (or share of the
+ * column), its height and colour from the shape's style and fill.
+ */
+function horizontalRule(pict: MarkupNode): HorizontalRule | undefined {
+  const rect = descendant(pict, "rect")
+  if (!rect || !vmlOn(anyAttr(rect, "hr"))) {
+    return undefined
+  }
+  const style = anyAttr(rect, "style") ?? ""
+  const length = (name: string) => {
+    const match = new RegExp(`(?:^|;)\\s*${name}\\s*:\\s*([\\d.]+)(pt|px|in|cm|mm)?`, "i").exec(style)
+    if (!match) {
+      return undefined
+    }
+    const value = Number(match[1])
+    const unit = (match[2] ?? "pt").toLowerCase()
+    const perUnit: Record<string, number> = { pt: 1, px: 0.75, in: 72, cm: 72 / 2.54, mm: 72 / 25.4 }
+    return value * (perUnit[unit] ?? 1)
+  }
+  const rule: HorizontalRule = { heightPt: length("height") ?? 1.5, shaded: !vmlOn(anyAttr(rect, "hrnoshade")) }
+  const pct = readInt(anyAttr(rect, "hrpct"))
+  if (pct) {
+    rule.pct = pct
+  }
+  const width = length("width")
+  if (width !== undefined) {
+    rule.widthPt = width
+  }
+  // "black [3213]": the colour, then the theme index Word picked it from.
+  const fill = (anyAttr(rect, "fillcolor") ?? "").trim().split(/\s+/)[0]
+  if (fill) {
+    rule.color = fill
+  }
+  return rule
+}
+
+/** A VML true/false: "t", "true", "1" or "on". */
+function vmlOn(value: string | undefined) {
+  return value !== undefined && /^(t|true|1|on)$/i.test(value)
 }
 
 function anyAttr(node: MarkupNode | undefined, local: string) {

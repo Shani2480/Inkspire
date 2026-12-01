@@ -7,6 +7,55 @@ in Word, Chrome or the desktop app.
 
 ## 2026-12-01
 
+### Seven public documents compared with Word, and what they showed (v1.3.1)
+
+The real-document set grew from 13 to 20 with seven public documents (a UK government form and two letters, an IT
+CV, a Google Docs résumé, a university thesis template and a 129-page LibreOffice manual; kept out of the repository).
+Each was rendered in Word in the VM and compared with the app page by page; each fix was checked on the committed
+code first (a stash baseline) and the 13 earlier documents re-captured (unchanged but for pages that came closer).
+
+Drawing:
+
+- Heading styles keep their indent (`word-styles.ts`: the indent rule's `:not(li) >` never matched top-level blocks;
+  now `:not(li > *)`). Fixes the CV's and résumé's headings and the thesis's block quotes and body indents.
+- Google Docs embeds its fonts unobfuscated after a self-closed `<w:font/>`: both are read (`embedded-fonts.ts`
+  `fontEntries`). Calibri Light gets its own stand-in face, Verdana DejaVu Sans (words within half a percent).
+- Verdana's single line is 1.2153 (its ascent and descent), not 1.22: Word's 9 pt lines at 1.15 measured 16.75 to
+  16.8 px apart, which had added 2 px a page.
+- Links from a Word file are drawn in their run's formatting (a link without the Hyperlink style is not blue).
+- Superscript and subscript at 0.65 of the size (Word's), not 0.75.
+- A line holding only tabs is as tall as its tabs' runs (`word-lead.ts`).
+- Word's VML horizontal line (`o:hr`) is drawn at its width, height and colour and saved as it was
+  (`horizontal-rule.test.ts`).
+- Page-relative objects may sit above the top margin, and floating objects anchored to a block that a page break
+  moves go to the next page with it (`pages.ts`, `inlines.ts`; the letter's backgrounds and second box).
+- A page break inside a paragraph whose numbering is off (`numId` 0) splits it, so a form is 9 pages as in Word.
+- A numbered heading at a page top drops its space before as a paragraph does (list containers pass their top
+  margin to the paginator); a table row splits at a page's foot only if its cell's first line fits **with its space
+  after** (checked in Word: with space after 0 the same row did split).
+- A numbered Word heading (Heading 1 numbered as a list) opens as a paragraph in its Heading style inside its list
+  item, so "1 Introduction" stays on one line; it saves as Heading 1 with its numbering (`numbered-heading.test.ts`).
+- A list item that starts with a floating picture opens with a blank paragraph, so its text stays in the list.
+- A paragraph of pictures with a tab beside them keeps the pictures in its line (the tab places them).
+- The opened document's cursor goes into text, not onto a picture.
+
+Saving (each found by saving a public document, checked with the Open XML validator and in Word):
+
+- A zip entry with no content type that nothing points at (old Word's `[trash]` folder) is left out on opening, as
+  Word does; the form could not be saved before (`opc.test.ts`).
+- New parts take relationship ids and drawing ids the file does not use yet (`newRelId`, `usedRelIds`,
+  `highestDrawingId`): the manual's 448 relationships and 462 drawings clashed with `rId{20 + n}` and the picture
+  counter (`package-ids.test.ts`).
+- A picture file two relationships point at is written once (LibreOffice does this; the zip refused duplicates).
+- The file's compatibility mode is kept, as Word keeps it (it was raised to 15: the manual in mode 12 laid out three
+  pages longer in Word). `wml.test.ts` now expects the source's mode.
+- Floating pictures in a list item go back into the paragraph they are anchored to, and a floating picture goes past
+  field ends and bookmark ends it was after (it landed inside a SEQ caption number, which Word drops on update).
+
+Result: the 20 documents have Word's page count but the manual (132 pages in the app, 129 in Word); the manual's
+save opens in Word with pages 1 to 29 identical to the original and 130 pages. What is left is under "Known limits"
+in `V1_SCOPE.md`.
+
 ### Inkspire updates itself (v1.3.0)
 
 Inkspire had no way to update: a new version had to be downloaded from the releases page and installed by hand, and

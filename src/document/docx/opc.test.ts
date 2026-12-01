@@ -244,6 +244,20 @@ describe("docx package", () => {
     expect(entries[1]?.data).toEqual(png)
   })
 
+  it("leaves out a file nothing points at that has no content type, and saves", async () => {
+    // Old Word left deleted parts in a "[trash]" folder (a public form had one): Word opens and saves the file.
+    const entries = await readZip(caseBytes("00"))
+    const bytes = await writeZip([
+      ...entries.map((entry) => ({ name: entry.normalizedName, data: entry.data, stored: false })),
+      { name: "[trash]/0000.dat", data: new Uint8Array([1, 2, 3]), stored: false },
+    ])
+    const pkg = await openPackage(bytes, "trash.docx")
+    expect(findPart(pkg, "/[trash]/0000.dat")).toBeUndefined()
+    expect(pkg.warnings.some((warning) => warning.message.includes("[trash]"))).toBe(true)
+    const saved = await readZip(await writePackage(pkg))
+    expect(saved.some((entry) => entry.normalizedName.includes("trash"))).toBe(false)
+  })
+
   it("writes content types first and keeps the main part", async () => {
     const pkg = await openCase("00")
     const bytes = await writePackage(pkg)

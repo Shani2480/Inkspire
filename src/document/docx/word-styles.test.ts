@@ -91,12 +91,28 @@ describe("the editor shows Word's styles", () => {
     const page = line(":root .page-editor")
     expect(page).toContain(`font-family: ${fontStack(theme.minorLatin)}`)
     expect(page).toMatch(/font-size: \d+(\.\d+)?pt/)
-    const heading = line(":root .page-editor h1")
+    // A numbered heading is a paragraph in its list, in the same rule.
+    const heading = line(':root .page-editor h1, :root .page-editor p[data-word-style="Heading1"]')
     expect(heading).toContain(`font-family: ${fontStack(theme.majorLatin)}`)
     // Heading 1 has spacing before 18pt and after 4pt in this file.
     expect(heading).toContain("margin-top: 18pt")
     expect(heading).toContain("margin-bottom: 4pt")
     expect(css).toContain('[data-word-rstyle="Heading1Char"]')
+  })
+
+  it("indents headings and top-level paragraphs by their style, not list items", async () => {
+    const pkg = await openPackage(source("f02_heading_style.docx"), "f02.docx")
+    const part = pkg.parts.find((item) => /\/word\/styles\.xml$/i.test(item.name))!
+    const xml = decodeXml(part.data).replace(
+      /(<w:style\b[^>]*w:styleId="Heading1"[^>]*>[\s\S]*?<w:pPr>)/,
+      '$1<w:ind w:left="180" w:firstLine="0"/>',
+    )
+    part.data = new TextEncoder().encode(xml)
+    const opened = await openDocxBytes(await writePackage(pkg), "f02.docx")
+    const css = documentStyleSheet(opened.word)
+    // `:not(li) > h1` never matched a heading right in .page-editor.
+    expect(css).toContain(":root .page-editor h1:not(li > *) { margin-left: 9pt; text-indent: 0pt; }")
+    expect(css).not.toContain(":not(li) >")
   })
 
   it("names Office fonts' metric-compatible stand-ins", () => {
@@ -106,6 +122,9 @@ describe("the editor shows Word's styles", () => {
       "'Arial Nova Cond', 'Roboto Condensed', 'sans-serif-condensed', sans-serif",
     )
     expect(fontStack("Arial Narrow")).toBe("'Arial Narrow', 'Liberation Sans Narrow', 'Nimbus Sans Narrow', sans-serif")
+    expect(fontStack("Verdana")).toBe("'Verdana', 'DejaVu Sans', sans-serif")
+    // Calibri Light's bold is Word's synthetic one: drawn by the alias that has Carlito's regular face at every weight.
+    expect(fontStack("Calibri Light")).toBe("'Calibri Light', 'Inkspire Calibri Light', 'Carlito', sans-serif")
   })
 
   it("falls back as Word does on a font it does not have: Cambria for a roman one, Calibri for any other", () => {

@@ -82,18 +82,19 @@ function wordsOnlyUnderline(type: MarkType) {
   })
 }
 
+/** Word draws superscript and subscript at about two thirds of the size (measured 0.64 in Word 2026-12-01). */
 export const SubscriptMark = Mark.create({
   name: "subscript",
   excludes: "superscript",
   parseHTML: () => [{ tag: "sub" }],
-  renderHTML: () => ["sub", { style: "font-size: 0.75em" }, 0],
+  renderHTML: () => ["sub", { style: "font-size: 0.65em" }, 0],
 })
 
 export const SuperscriptMark = Mark.create({
   name: "superscript",
   excludes: "subscript",
   parseHTML: () => [{ tag: "sup" }],
-  renderHTML: () => ["sup", { style: "font-size: 0.75em" }, 0],
+  renderHTML: () => ["sup", { style: "font-size: 0.65em" }, 0],
 })
 
 /** Borders and Shading applied to text (22.4): a box round the run, Word's shadow, and its fill and pattern. */

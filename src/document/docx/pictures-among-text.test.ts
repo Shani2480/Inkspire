@@ -68,6 +68,13 @@ describe("in-line pictures among a paragraph's text", () => {
     )
     expect(alone).toContain('<img src="c.png">')
     expect(alone).not.toContain("data-line-picture")
+    // A tab sets where the pictures stand: kept in their line with it (a LibreOffice tutorial's two pictures at a tab
+    // stop lost the tab and their paragraph when cut apart).
+    const tabbed = aroundPictures('<p data-docx="k4"><span data-tab="1"></span><img src="d.png"><img src="e.png"></p>')
+    expect(tabbed).toBe(
+      '<p data-docx="k4"><span data-tab="1"></span><img src="d.png" data-line-picture=""><img src="e.png" ' +
+        'data-line-picture=""></p>',
+    )
     // A picture placed on the page is drawn apart already; a paragraph without pictures is left alone.
     const floating = '<p data-docx="k2">Text<img data-wrap="square" src="b.png"></p>'
     expect(aroundPictures(floating)).toBe(floating)

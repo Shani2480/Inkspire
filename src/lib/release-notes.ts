@@ -9,6 +9,24 @@ export type Release = { version: string; date: string; notes: ReleaseNote[] }
 
 export const RELEASES: Release[] = [
   {
+    version: "1.3.1",
+    date: "2026-12-01",
+    notes: [
+      {
+        title: "More documents look as they do in Word",
+        text: "Checked against Word on seven more real documents (a government form and letters, a CV, a Google Docs résumé, a thesis and a LibreOffice manual). Numbered chapter headings show their number beside the title, headings keep their indent, links keep their own colour, superscripts are Word's size, and pages start where Word starts them.",
+      },
+      {
+        title: "Fonts and pictures from other programs",
+        text: "Fonts embedded by Google Docs are used, Verdana and Calibri Light get close stand-ins, Word's horizontal lines are drawn, and background pictures reach the top of the page as in Word.",
+      },
+      {
+        title: "Files that would not save now save",
+        text: "Some files made by older Word versions or by LibreOffice could not be saved. They now save, keep their layout in Word (their compatibility mode is kept), and pictures used twice are written once.",
+      },
+    ],
+  },
+  {
     version: "1.3.0",
     date: "2026-12-01",
     notes: [

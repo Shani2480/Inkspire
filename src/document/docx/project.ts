@@ -602,13 +602,16 @@ function newBuild(
     styles: documentStyles,
     wordStyles: source?.styles.styles ?? [],
     media: [...(source?.media ?? [])],
-    picture: (source?.media?.length ?? 0) + 1,
+    // Past the file's own drawing ids too: the number is a new picture's drawing id, which Word wants unique (a
+    // tutorial's two rebuilt pictures took ids 343 and 344 it already used).
+    picture: Math.max(source?.media?.length ?? 0, source ? highestDrawingId(source) : 0) + 1,
     usedParts: new Set(
       [...(source?.preserved?.parts ?? []), ...(source?.media ?? [])]
         .map((part) => part.name.toLowerCase())
         .concat([...reserved].map((name) => name.toLowerCase())),
     ),
     preserved: source?.preserved,
+    source,
     origins,
     numbering: source?.numbering ?? emptyNumbering(),
     runs: origins.runs,
@@ -716,6 +719,26 @@ function commentReferenceProps(source: WordDocument | null): RunProperties {
     return existing.rPr
   }
   return source?.styles.styles.some((style) => style.id === "CommentReference") ? { rStyle: "CommentReference" } : {}
+}
+
+/** The highest `wp:docPr` id among the document's drawings (body, headers and footers); 0 when it has none. */
+function highestDrawingId(doc: WordDocument) {
+  const stories = [doc.section, ...paragraphsIn(doc.blocks).map((paragraph) => paragraph.sectionBreak)].flatMap(
+    (section) => section?.references ?? [],
+  )
+  let highest = 0
+  for (const blocks of [doc.blocks, ...stories.map((story) => story.blocks)]) {
+    for (const run of runsIn(blocks)) {
+      for (const item of run.content) {
+        if (item.kind === "drawing") {
+          for (const match of item.xml.matchAll(/<wp:docPr\b[^>]*?\bid="(\d+)"/g)) {
+            highest = Math.max(highest, Number(match[1]))
+          }
+        }
+      }
+    }
+  }
+  return highest
 }
 
 function runsIn(blocks: Block[]): Run[] {
@@ -977,10 +1000,11 @@ function listItemHtml(paragraph: Paragraph, numId: number, items: Paragraph[], c
   // A list item has to open with a paragraph; without a blank one the picture would be pushed out of the list.
   // In the picture's paragraph style, so it is spaced as that paragraph (a List Paragraph's contextual spacing); it
   // has no key, so a save still leaves it out.
-  // So does an item whose text starts after an in-line picture (cut around it, `aroundPictures`).
-  const html = paragraphHtml(paragraph, ctx)
+  // So does an item whose text starts after an in-line picture (cut around it, `aroundPictures`), or after a floating
+  // one anchored to it (a block before its paragraph): else the paragraph, a numbered heading, left the list.
+  const html = paragraphHtml(paragraph, ctx, true)
   const opening =
-    picturesOnly(paragraph, ctx.doc) || /^<img (?![^>]*data-wrap=)/.test(html)
+    picturesOnly(paragraph, ctx.doc) || /^<img (?:(?![^>]*data-wrap=)|[^>]*data-anchoring="move")/.test(html)
       ? `<p${paragraph.styleId ? ` data-word-style="${escapeAttribute(paragraph.styleId)}"` : ""}></p>`
       : ""
   return `<li${attributes}>${opening}${html}</li>`
@@ -1183,7 +1207,9 @@ function blockHtml(block: Block, ctx: Projection) {
   if (breakOnly(block, "column")) {
     return `<div data-column-break="" class="column-break"></div>`
   }
-  const pieces = block.key && !block.pPr.numPr ? pageBreakPieces(block) : null
+  // Not a list item's (each piece would be numbered); numbering turned off (`w:numId="0"`, a contents heading) is none.
+  const listed = block.pPr.numPr !== undefined && block.pPr.numPr.numId !== 0
+  const pieces = block.key && !listed ? pageBreakPieces(block) : null
   if (pieces) {
     // A page break among a paragraph's text: the paragraph in pieces with the break between them, as the editor's
     // breaks are blocks; the break carries the paragraph's anchor, and saving puts it back in its place (`breakInto`).
@@ -1258,20 +1284,20 @@ function breakInto(blocks: Block[], node: JsonNode, build: Build) {
   return true
 }
 
-function paragraphHtml(paragraph: Paragraph, ctx: Projection) {
+function paragraphHtml(paragraph: Paragraph, ctx: Projection, listed = false) {
   const outer = ctx.paragraphStyleId
   const outerHalf = ctx.halfSpaces
   ctx.paragraphStyleId = paragraph.styleId
   ctx.halfSpaces = halfSpaceParagraph(ctx.doc, paragraph)
   try {
-    return paragraphInnerHtml(paragraph, ctx)
+    return paragraphInnerHtml(paragraph, ctx, listed)
   } finally {
     ctx.paragraphStyleId = outer
     ctx.halfSpaces = outerHalf
   }
 }
 
-function paragraphInnerHtml(paragraph: Paragraph, ctx: Projection) {
+function paragraphInnerHtml(paragraph: Paragraph, ctx: Projection, listed = false) {
   // Text of its own, not a shape's or a text box's: a paragraph holding only a shape with text is not a line of text.
   ctx.textParagraph = paragraphText(paragraph, false).trim() !== ""
   const floatingOnly = paragraph.inlines.every(
@@ -1293,7 +1319,9 @@ function paragraphInnerHtml(paragraph: Paragraph, ctx: Projection) {
     const html = inlinesHtml(paragraph.inlines, ctx)
     return attrs.length ? html.replace(/<img (?![^>]*data-wrap=)/g, `<img ${attrs.join(" ")} `) : html
   }
-  const tag = headingTag(paragraph.styleId)
+  // A numbered heading (a LibreOffice tutorial's "1 Introduction") is a paragraph in its Heading style: a list item
+  // opens with a paragraph, and a heading there was pushed out of the list, leaving its number alone on a line.
+  const tag = listed ? "p" : headingTag(paragraph.styleId)
   const outline = tag === "p" ? outlineLevelOf(paragraph, ctx.doc) : null
   const attrs =
     blockHtmlAttributes(blockFromProperties(shownProperties(paragraph.pPr)), paragraph.key, {
@@ -1353,8 +1381,9 @@ export function aroundPictures(html: string) {
   }
   const words = paragraph.cloneNode(true) as Element
   words.querySelectorAll(LINE_PICTURE).forEach((picture) => picture.remove())
-  // Words beside the picture (a field's or a note's text counts); a bookmark or a space does not.
-  if ((words.textContent ?? "").trim() !== "") {
+  // Words beside the picture (a field's or a note's text counts); a bookmark or a space does not. A tab does: it sets
+  // where the pictures stand (a LibreOffice tutorial's two pictures at a tab stop lost the tab, cut apart).
+  if ((words.textContent ?? "").trim() !== "" || words.querySelector("[data-tab]")) {
     paragraph.querySelectorAll(LINE_PICTURE).forEach((picture) => picture.setAttribute("data-line-picture", ""))
     return paragraph.outerHTML
   }
@@ -2567,10 +2596,27 @@ function floatIndex(block: Paragraph, key: string | undefined, build: Build) {
   if (!before) {
     return 0
   }
+  // Field ends and bookmark ends add no text: the picture goes past as many as it was after, or it lands inside a
+  // field's result (a SEQ caption number), which Word drops when it updates the field.
+  const closers = (inlines: Inline[]) =>
+    inlines.filter(
+      (inline) =>
+        inline.kind === "bookmarkEnd" ||
+        (inline.kind === "run" && inline.content.some((item) => item.kind === "fldChar" && item.fieldType === "end")),
+    ).length
+  const wanted = closers(origin.inlines.slice(0, at))
   for (let index = 1; index <= block.inlines.length; index += 1) {
     const text = visibleText(block.inlines.slice(0, index))
     if (text === before) {
-      return index
+      let place = index
+      while (
+        place < block.inlines.length &&
+        closers(block.inlines.slice(0, place)) < wanted &&
+        visibleText(block.inlines.slice(0, place + 1)) === before
+      ) {
+        place += 1
+      }
+      return place
     }
     if (!before.startsWith(text)) {
       return 0
@@ -2813,6 +2859,7 @@ function blocksFromList(node: JsonNode, build: Build, level: number, parentNumId
     const indent = numberAttr(item.attrs?.indent) ?? 0
     const numId = (keepItems ? sourceNumId(item.content?.[0]) : undefined) ?? listNumId
     let first = true
+    let floats: Float[] = []
     const children = item.content ?? []
     for (const [index, child] of children.entries()) {
       if (index === 0 && isBlankParagraph(child) && children[1]?.type === "image") {
@@ -2823,7 +2870,20 @@ function blocksFromList(node: JsonNode, build: Build, level: number, parentNumId
         blocks.push(...blocksFromList(child, build, level + 1, numId))
         continue
       }
+      if (child.type === "image" && typeof child.attrs?.wrap === "string" && child.attrs.wrap !== "inline") {
+        // As in the body: a floating picture goes back into the paragraph it is anchored to, the next one (a
+        // numbered heading's), which keeps the item's number.
+        const drawing = imageRun(child, build)
+        if (drawing) {
+          floats.push({ run: drawing, key: typeof child.attrs.docxKey === "string" ? child.attrs.docxKey : undefined })
+        }
+        continue
+      }
       const block = blockFromNode(child, build)
+      if (floats.length > 0 && block?.kind === "paragraph") {
+        placeFloats(block, floats, build)
+        floats = []
+      }
       if (block?.kind === "paragraph" && first) {
         block.pPr = { ...block.pPr, numPr: { ilvl: level + indent, numId } }
         const key = typeof child.attrs?.docxKey === "string" ? child.attrs.docxKey : undefined
@@ -2866,6 +2926,9 @@ function blocksFromList(node: JsonNode, build: Build, level: number, parentNumId
       if (block) {
         blocks.push(block)
       }
+    }
+    if (floats.length > 0) {
+      blocks.push({ kind: "paragraph", pPr: {}, markRPr: {}, inlines: floats.map((float) => float.run) })
     }
   }
   return blocks
@@ -3055,6 +3118,10 @@ function blockFromNode(node: JsonNode, build: Build): Block | null {
   const styleId = paragraphStyleId(level, origin?.styleId, node.attrs, build.styles)
   if (styleId) {
     paragraph.styleId = styleId
+    if (/^Heading([1-6])$/i.exec(styleId)?.[1] === String(outline) && origin?.pPr.outlineLvl === undefined) {
+      // Its style gives a numbered heading its level.
+      delete paragraph.pPr.outlineLvl
+    }
   }
   if (styleId && styleNumbering(build.wordStyles, build.numbering, styleId)) {
     // Not a list item here, though its style numbers it: say so, or Word draws the style's number (a list item
@@ -3103,7 +3170,13 @@ function paragraphStyleId(
   }
   const shown = attrs && "wordStyle" in attrs ? attrs.wordStyle : source
   const id = typeof shown === "string" && shown ? shown : undefined
-  return id && !/^Heading[1-6]$/i.test(id) ? id : undefined
+  // A numbered heading is a paragraph in its list (paragraphInnerHtml) that keeps its heading's outline level; one
+  // made body text has none, and loses the style.
+  const heading = /^Heading([1-6])$/i.exec(id ?? "")?.[1]
+  if (heading) {
+    return String(attrs?.outlineLevel ?? "") === heading ? id : undefined
+  }
+  return id
 }
 
 /** The Word style ids the saved body refers to. */

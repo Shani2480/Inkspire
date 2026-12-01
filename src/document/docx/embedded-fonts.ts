@@ -50,6 +50,16 @@ function partName(target: string) {
   return `/${parts.join("/")}`
 }
 
+/**
+ * The font table's entries: each font's name and what is inside it. A font with nothing inside is written
+ * self-closed (`<w:font w:name="Arial"/>`, as Google Docs does) and must not take the next font's contents.
+ */
+function fontEntries(xml: string) {
+  return [...xml.matchAll(/<w:font\b[^>]*?w:name="([^"]+)"[^>]*?(?:\/>|>([\s\S]*?)<\/w:font>)/g)].map(
+    (match) => [match[0], match[1]!, match[2] ?? ""] as const,
+  )
+}
+
 /** Each font's family in the document's font table (`w:family`), by lower-case name. */
 export function fontTableFamilies(doc: WordDocument): Map<string, string> {
   const families = new Map<string, string>()
@@ -57,7 +67,7 @@ export function fontTableFamilies(doc: WordDocument): Map<string, string> {
   if (!table) {
     return families
   }
-  for (const font of decodeXml(table.data).matchAll(/<w:font\b[^>]*w:name="([^"]+)"[^>]*>([\s\S]*?)<\/w:font>/g)) {
+  for (const font of fontEntries(decodeXml(table.data))) {
     const family = /<w:family\b[^>]*w:val="([^"]+)"/.exec(font[2]!)?.[1]
     if (family) {
       families.set(
@@ -87,7 +97,7 @@ export function embeddedFonts(doc: WordDocument): EmbeddedFace[] {
   )
   const xml = decodeXml(table.data)
   const faces: EmbeddedFace[] = []
-  for (const font of xml.matchAll(/<w:font\b[^>]*w:name="([^"]+)"[^>]*>([\s\S]*?)<\/w:font>/g)) {
+  for (const font of fontEntries(xml)) {
     const family = font[1]!.replace(/&amp;/g, "&").replace(/&quot;/g, '"')
     for (const embed of font[2]!.matchAll(/<w:(embed(?:Regular|Bold|Italic|BoldItalic))\b([^>]*)\/?>/g)) {
       const attrs = embed[2] ?? ""

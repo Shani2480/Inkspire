@@ -322,7 +322,9 @@ export function lineRoom(lineSpace: string, height: number) {
     }
   }
   const taller = Math.max(px(extra), px(least) - height, 0)
-  return { top: round(px(before)), bottom: round(taller + px(after)) }
+  // `line`: the line's own extra height, which is the picture's line and stays; the rest is the paragraph's space
+  // after, which meets the next paragraph's space before as any paragraph's does (the larger counts).
+  return { top: round(px(before)), bottom: round(taller + px(after)), line: round(taller) }
 }
 
 export const PositionedImage = Image.extend({
@@ -1375,7 +1377,13 @@ export function paintImage(dom: HTMLElement, node: ProseNode) {
     const turnedBy = width > 0 && height > 0 ? Math.max(0, -rotatedBounds(width, height, rotate).dy) : 0
     const room = lineRoom(String(node.attrs.lineSpace ?? ""), height > 0 ? height : dom.offsetHeight)
     dom.style.marginTop = turnedBy || room.top ? `${Math.round(turnedBy) + room.top}px` : ""
-    dom.style.marginBottom = turnedBy || room.bottom ? `${Math.round(turnedBy) + room.bottom}px` : ""
+    const line = room.line ?? 0
+    const after = room.bottom - line
+    dom.style.marginBottom = turnedBy || after ? `${Math.round(turnedBy) + after}px` : ""
+    // The line's extra height inside the box, below the picture (a forms template's logo sat 11 px low: the whole of
+    // it was a margin that a picture, unlike a paragraph, did not share with the next paragraph's space before).
+    dom.style.paddingBottom = line ? `${line}px` : ""
+    dom.style.boxSizing = line ? "content-box" : ""
     // In an exact line the box is the line, the picture standing on its baseline and cut at its top.
     if (room.exact !== undefined && room.lift !== undefined) {
       dom.style.height = `${room.exact}px`

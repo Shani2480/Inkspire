@@ -159,6 +159,20 @@ describe("floating pictures", () => {
       section as never,
     )
     expect(onPage).toMatchObject({ wrap: "behind", x: 0, relative: "paragraph" })
+    // A full-page background a letter anchors 1 px below the page's top edge: above the top margin, not on it.
+    const background = floatingLayout(
+      { wrap: "none", behind: true, h: { from: "column", offset: -913765 }, v: { from: "page", offset: 13335 } },
+      7546340,
+      section as never,
+    )
+    expect(background).toMatchObject({ dy: -95, relative: "margin" })
+    // Never above the page.
+    const above = floatingLayout(
+      { wrap: "none", behind: true, h: { from: "column", offset: 0 }, v: { from: "page", offset: -914400 } },
+      96 * 9525,
+      section as never,
+    )
+    expect(above.dy).toBe(-96)
   })
 
   it("keeps the app's own object inside the picture it is saved as", async () => {

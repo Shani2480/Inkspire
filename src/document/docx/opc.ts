@@ -166,6 +166,18 @@ export async function openPackage(bytes: Uint8Array, fileName = "document.docx")
   }
 
   const relationships = parseAllRelationships(zipEntries, parts, warnings)
+  // A file in the zip with no content type that nothing points at is not a part (old Word's "[trash]" folder): it
+  // is left out, as Word leaves it out when it saves, rather than making the document impossible to save.
+  const linked = new Set(
+    relationships.flatMap((group) => group.items.map((item) => partKey((item.partName ?? "").replace(/^\//, "")))),
+  )
+  for (let index = parts.length - 1; index >= 0; index -= 1) {
+    const part = parts[index]!
+    if (!part.contentType && !linked.has(partKey(part.name.replace(/^\//, "")))) {
+      parts.splice(index, 1)
+      warnings.push({ code: "missing-content-type", message: `${part.name} has no content type and was left out.` })
+    }
+  }
   const main = relationshipsForSource(relationships, "").find(
     (item) => item.targetMode === "Internal" && OFFICE_DOCUMENT_TYPES.has(item.type) && item.partName,
   )

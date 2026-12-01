@@ -197,9 +197,9 @@ describe("the room Word gives a picture alone in its paragraph", () => {
   })
 
   it("gives the margins: the extra height and the space after below, an at-least line over the picture", () => {
-    expect(lineRoom("0 8 2.25 0", 32)).toEqual({ top: 0, bottom: 13.67 })
-    expect(lineRoom("6 0 0 36", 32)).toEqual({ top: 8, bottom: 16 })
-    expect(lineRoom("", 32)).toEqual({ top: 0, bottom: 0 })
+    expect(lineRoom("0 8 2.25 0", 32)).toEqual({ top: 0, bottom: 13.67, line: 3 })
+    expect(lineRoom("6 0 0 36", 32)).toEqual({ top: 8, bottom: 16, line: 16 })
+    expect(lineRoom("", 32)).toEqual({ top: 0, bottom: 0, line: 0 })
   })
 
   it("keeps an exact line exact: the picture on its baseline, cut at the line's top (Word, 2026-11-19)", () => {
