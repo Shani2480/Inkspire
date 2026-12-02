@@ -390,6 +390,11 @@ export type RunContent =
       object?: string
       /** A text box's paragraphs (`w:txbxContent` of the wps Choice), when they are paragraphs of text only. */
       boxParagraphs?: Paragraph[]
+      /**
+       * A frame holding one picture and its caption (LibreOffice's captioned figure, a text box of paragraphs): the
+       * caption's paragraphs without the picture, and the picture's own height in EMU. Only shown.
+       */
+      boxCaption?: { paragraphs: Paragraph[]; pictureCy: number }
       /** A horizontal line (Borders > Horizontal Line: a VML v:rect with o:hr), drawn as a bar. */
       rule?: HorizontalRule
     }

@@ -724,6 +724,11 @@ export function documentStyleSheet(doc: WordDocument, themeFonts?: ThemeFonts): 
         `--word-single-line: ${own}`,
         `--word-descent: ${wordDescent(face)}`,
         ...paragraphCss(resolved.pPr, true, own, theme.colors),
+        // Where the style keeps the paragraph with the next, its lines together or starts a page: the paginator
+        // reads these when the paragraph does not say so itself (`styleKeeps`, a manual's Exercise Header).
+        ...(resolved.pPr.keepNext ? ["--word-keep-next: 1"] : []),
+        ...(resolved.pPr.keepLines ? ["--word-keep-lines: 1"] : []),
+        ...(resolved.pPr.pageBreakBefore ? ["--word-page-break-before: 1"] : []),
       ]
       const heading = /^Heading([1-6])$/i.exec(style.id)?.[1]
       // A numbered heading is a paragraph in its list (project.ts), drawn in its style too.

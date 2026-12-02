@@ -115,6 +115,27 @@ describe("the editor shows Word's styles", () => {
     expect(css).not.toContain(":not(li) >")
   })
 
+  it("tells the paginator where a style keeps paragraphs with the next, keeps lines or starts a page", async () => {
+    const pkg = await openPackage(source("f02_heading_style.docx"), "f02.docx")
+    const part = pkg.parts.find((item) => /\/word\/styles\.xml$/i.test(item.name))!
+    const xml = decodeXml(part.data).replace(
+      /(<w:style\b[^>]*w:styleId="Heading1"[^>]*>[\s\S]*?<w:pPr>)/,
+      // LibreOffice writes "true" for on.
+      '$1<w:keepNext w:val="true"/><w:keepLines/><w:pageBreakBefore w:val="0"/>',
+    )
+    part.data = new TextEncoder().encode(xml)
+    const opened = await openDocxBytes(await writePackage(pkg), "f02.docx")
+    const css = documentStyleSheet(opened.word)
+    const heading =
+      css
+        .split("\n")
+        .find((item) => item.startsWith(':root .page-editor h1, :root .page-editor p[data-word-style="Heading1"] {')) ??
+      ""
+    expect(heading).toContain("--word-keep-next: 1")
+    expect(heading).toContain("--word-keep-lines: 1")
+    expect(heading).not.toContain("--word-page-break-before")
+  })
+
   it("names Office fonts' metric-compatible stand-ins", () => {
     expect(fontStack("Calibri")).toBe("'Calibri', 'Carlito', sans-serif")
     expect(fontStack("Times New Roman")).toBe("'Times New Roman', 'Liberation Serif', 'Tinos', serif")

@@ -9,6 +9,28 @@ export type Release = { version: string; date: string; notes: ReleaseNote[] }
 
 export const RELEASES: Release[] = [
   {
+    version: "1.3.3",
+    date: "2026-12-02",
+    notes: [
+      {
+        title: "Headings keep their numbers",
+        text: "Numbered headings with text between them count on as in Word (2.1.3 after 2.1.2), instead of starting again.",
+      },
+      {
+        title: "Captions under figures",
+        text: "Figures from LibreOffice show their caption under the picture, and the picture keeps its proportions.",
+      },
+      {
+        title: "Pages break more like Word",
+        text: "A heading set to stay with the next paragraph by its style no longer sits alone at the foot of a page, and a figure that does not fit takes its paragraph to the next page. Long documents with such figures settle instead of redrawing their pages over and over.",
+      },
+      {
+        title: "Non-breaking hyphens",
+        text: "Text with Word's non-breaking or optional hyphens can be edited and lines up at its tab stops.",
+      },
+    ],
+  },
+  {
     version: "1.3.2",
     date: "2026-12-02",
     notes: [

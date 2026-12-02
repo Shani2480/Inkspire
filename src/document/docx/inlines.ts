@@ -484,23 +484,21 @@ function runContentHtml(content: RunContent, run: Run, ctx: Projection) {
       const layout = content.layout ? floatingLayout(content.layout, content.cx, ctx.doc.section, content.cy) : null
       const theme = ctx.doc.preserved?.parts.find((item) => item.name.toLowerCase() === "/word/theme/theme1.xml")
       const look = readPictureLook(content.xml, theme ? decodeXml(theme.data) : null)
-      return withDocPrOf(
-        content.xml,
-        imageHtml(
-          media,
-          content.cx,
-          content.cy,
-          content.description ?? content.name,
-          run.key,
-          layout,
-          content.rot,
-          content.object,
-          content.crop,
-          content.geometry,
-          content,
-          look,
-        ),
+      const picture = imageHtml(
+        media,
+        content.cx,
+        content.cy,
+        content.description ?? content.name,
+        run.key,
+        layout,
+        content.rot,
+        content.object,
+        content.crop,
+        content.geometry,
+        content,
+        look,
       )
+      return withDocPrOf(content.xml, content.boxCaption ? withCaption(picture, content.boxCaption, ctx) : picture)
     }
     case "text":
     case "delText":
@@ -1522,6 +1520,27 @@ function imageHtml(
   const shaped = frame ? ` data-frame="${escapeHtml(frame)}"` : ""
   const flipped = `${flip?.flipH ? ' data-flip-h="1"' : ""}${flip?.flipV ? ' data-flip-v="1"' : ""}`
   return `<img src="data:${mime};base64,${encodeBase64(media.data)}"${width}${height}${alt}${anchor}${floating}${rotate}${cropped}${shaped}${flipped}${pictureLookHtml(look)}${kept}>`
+}
+
+/**
+ * A captioned figure's picture (`boxCaption`): its caption as paragraphs in their Word styles, drawn under the
+ * picture in the frame, and the picture's own height, the rest of the frame being the caption's.
+ */
+function withCaption(html: string, caption: { paragraphs: Paragraph[]; pictureCy: number }, ctx: Projection) {
+  const paragraphs = caption.paragraphs
+    .map((paragraph) => {
+      const style = paragraph.styleId ? ` data-word-style="${escapeHtml(paragraph.styleId)}"` : ""
+      const spacing = paragraph.pPr.spacing
+      const css = [
+        spacing?.before !== undefined ? `margin-top: ${spacing.before / 20}pt` : "",
+        spacing?.after !== undefined ? `margin-bottom: ${spacing.after / 20}pt` : "",
+        ALIGN_OF_JC[paragraph.pPr.jc ?? ""] ? `text-align: ${ALIGN_OF_JC[paragraph.pPr.jc ?? ""]}` : "",
+      ].filter(Boolean)
+      return `<p${style}${css.length > 0 ? ` style="${css.join("; ")}"` : ""}>${inlinesHtml(paragraph.inlines, ctx)}</p>`
+    })
+    .join("")
+  const at = Math.max(1, Math.round(caption.pictureCy / EMU_PER_PX))
+  return html.replace(/>$/, ` data-caption="${escapeHtml(paragraphs)}" data-caption-at="${at}">`)
 }
 
 /** The data attributes the editor reads a floating object's layout from. */

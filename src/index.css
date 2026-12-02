@@ -4730,6 +4730,17 @@ button.line-menu-row:focus-visible {
   max-width: 100%;
 }
 
+/* A captioned figure's caption from Word, under its picture in the frame (`paintCaption`); only shown. */
+.image-frame > .image-caption {
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.image-frame > .image-caption > p {
+  margin: 0;
+}
+
 .object-frame {
   box-sizing: border-box;
 }

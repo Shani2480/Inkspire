@@ -908,7 +908,22 @@ function writeBreak(type: BreakType) {
   return type === "textWrapping" ? "<w:br/>" : `<w:br w:type="${type}"/>`
 }
 
-function writeText(tag: "t" | "delText" | "instrText", text: string) {
+function writeText(tag: "t" | "delText" | "instrText", text: string): string {
+  if (tag !== "instrText" && /[\u2011\u00ad]/.test(text)) {
+    // Word's hyphen characters are elements of their own, between the text's pieces (`readRunContent`).
+    return text
+      .split(/([\u2011\u00ad])/)
+      .map((piece) =>
+        piece === "\u2011"
+          ? "<w:noBreakHyphen/>"
+          : piece === "\u00ad"
+            ? "<w:softHyphen/>"
+            : piece
+              ? writeText(tag, piece)
+              : "",
+      )
+      .join("")
+  }
   const space = /^[ \t\n\r]|[ \t\n\r]$/.test(text) ? ` xml:space="preserve"` : ""
   return `<w:${tag}${space}>${escapeXmlText(text)}</w:${tag}>`
 }

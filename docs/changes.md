@@ -7,6 +7,32 @@ in Word, Chrome or the desktop app.
 
 ## 2026-12-02
 
+### The manual's chapter 2: hyphens, heading numbers, figures and style keeps (v1.3.3)
+
+Found on the LibreOffice manual's pages 10 to 16, each checked against Word's render; the manual's pages 4 to 14 now
+start where Word's do.
+
+- **Non-breaking and optional hyphens** (`w:noBreakHyphen`, `w:softHyphen`) open as the characters U+2011 and
+  U+00AD and are written back as the elements (`wml-read.ts`, `writeText`; `word-hyphens.test.ts`). They were kept
+  as raw markup, which made the whole run an uneditable block: its tab was ignored and the paginator could not
+  measure its lines (a page counted 64 px longer than drawn).
+- **Heading numbers count on across lists** (`indent.ts` `listMarkers`): a list that continues the one before keeps
+  every level's count, as Word's numbering does. Each numbered heading is a list of its own, and only the first
+  level's start was carried, so 2.1.3 showed as 3.1.1 (`numbered-heading.test.ts`).
+- **Captioned figures from LibreOffice**: a frame (a wps text box) holding one picture and its caption opens as the
+  picture with the caption drawn under it in the frame's height (`boxCaption`, `withCaption`, `paintCaption`;
+  `captioned-figure.test.ts`). The picture had been stretched to the frame and the caption dropped. Only shown: a
+  save keeps the frame as read.
+- **A floating object that moves with text and does not fit takes its paragraph to the next page**, as Word does
+  (`floatRoom` in `pages.ts`); keep-with-next counts it too. The manual's first figure flipped between the foot of
+  page 10 and the top of page 11 on alternate layouts, so the document never settled (two layouts a second).
+- **Keep with next, keep lines together and page break before from a paragraph's style** reach the paginator through
+  CSS variables on the style's rule (`word-styles.ts`, `styleKeeps`): only the paragraph's own settings counted.
+  Word's headings keep with their next paragraph by style; a policy's "8. Incident Response" no longer sits alone
+  at the foot of page 4 (as in Word), and a thesis heading moves with its paragraph.
+- Checked: the other 14 documents draw every page as before except those two (both now as in Word). The manual has
+  136 pages (Word 129): its frames that hold shapes are not drawn, and pages run a figure behind Word's from page 14.
+
 ### Pages after a long table of contents start at the margin (v1.3.2)
 
 - What was wrong: in the LibreOffice manual every page after its four-page table of contents started 16 px above the

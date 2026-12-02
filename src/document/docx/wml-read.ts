@@ -910,6 +910,14 @@ function readRunContent(child: MarkupNode, raw: RawCursor = NO_RAW): RunContent 
   if (child.local === "tab") {
     return { kind: "tab" }
   }
+  // Word's non-breaking and optional hyphens are characters in the text (U+2011, U+00AD), written back as elements
+  // (`writeText`): kept as raw markup, a run holding one became an uneditable block that ignored its tab.
+  if (child.local === "noBreakHyphen") {
+    return { kind: "text", text: "\u2011" }
+  }
+  if (child.local === "softHyphen") {
+    return { kind: "text", text: "\u00ad" }
+  }
   if (child.local === "br") {
     return { kind: "break", breakType: oneOf(attr(child, "type"), BREAK_TYPES) ?? "textWrapping" }
   }
@@ -1039,7 +1047,48 @@ function drawingContent(node: MarkupNode, raw: RawCursor): RunContent {
   if (paragraphs) {
     content.boxParagraphs = paragraphs
   }
+  const caption = paragraphs ? undefined : boxCaption(node)
+  if (caption) {
+    content.boxCaption = caption
+  }
   return content
+}
+
+/**
+ * A text box holding one picture in line and text beside it (LibreOffice writes a captioned figure so): the text's
+ * paragraphs without the picture, and the picture's height. Shown under the picture; the drawing is saved as read.
+ */
+function boxCaption(node: MarkupNode): { paragraphs: Paragraph[]; pictureCy: number } | undefined {
+  const shape = descendant(node, "wsp")
+  const content = shape ? descendant(shape, "txbxContent") : undefined
+  if (!content) {
+    return undefined
+  }
+  const children = content.children.filter((child) => child.uri === WORD_NS)
+  const inlines = children.flatMap((child) => descendants(child, "inline"))
+  if (children.some((child) => child.local !== "p") || inlines.length !== 1 || !descendant(inlines[0]!, "blip")) {
+    return undefined
+  }
+  if (children.some((child) => descendant(child, "anchor") || descendant(child, "pict"))) {
+    return undefined
+  }
+  const pictureCy = readInt(anyAttr(descendant(inlines[0]!, "extent"), "cy"))
+  const paragraphs = children
+    .map((child) => readParagraph(child, []))
+    .map((paragraph) => ({
+      ...paragraph,
+      inlines: paragraph.inlines.map((inline) =>
+        inline.kind === "run"
+          ? { ...inline, content: inline.content.filter((item) => item.kind !== "drawing") }
+          : inline,
+      ),
+    }))
+  const text = paragraphs.some((paragraph) =>
+    paragraph.inlines.some(
+      (inline) => inline.kind === "run" && inline.content.some((item) => item.kind === "text" && item.text.trim()),
+    ),
+  )
+  return pictureCy && text ? { paragraphs, pictureCy } : undefined
 }
 
 /**
@@ -1136,6 +1185,11 @@ function visibleText(node: MarkupNode): string {
   const own =
     (node.local === "t" || node.local === "delText") && (node.uri === WORD_NS || node.uri === MATH_NS) ? node.text : ""
   return own + node.children.map((child) => visibleText(child)).join("")
+}
+
+/** Every element named `local` inside `node` (itself included), outermost first, not looking inside a match. */
+function descendants(node: MarkupNode, local: string): MarkupNode[] {
+  return node.local === local ? [node] : node.children.flatMap((child) => descendants(child, local))
 }
 
 function descendant(node: MarkupNode, local: string): MarkupNode | undefined {

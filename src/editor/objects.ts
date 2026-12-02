@@ -362,6 +362,14 @@ export const PositionedImage = Image.extend({
         parseHTML: (element) => element.getAttribute("data-line-space") || "",
         renderHTML: (attributes) => (attributes.lineSpace ? { "data-line-space": String(attributes.lineSpace) } : {}),
       },
+      // A captioned figure's caption from Word (a frame of the picture and its caption): its paragraphs as HTML, drawn
+      // under the picture, and the picture's own height in px. Only shown; a save keeps the frame it came from.
+      caption: {
+        default: "",
+        parseHTML: (element) => element.getAttribute("data-caption") || "",
+        renderHTML: (attributes) => (attributes.caption ? { "data-caption": String(attributes.caption) } : {}),
+      },
+      captionAt: numberAttr("captionAt", "data-caption-at", 0),
       // The app's own object (a shape, chart, 3D model…) this picture stands for in a .docx, as base64 JSON.
       objectNode: {
         default: "",
@@ -1188,6 +1196,36 @@ function pageForPosition(pos: number, breaks: number[]) {
   return page
 }
 
+/**
+ * A captioned figure's caption under its picture (`caption`), the frame keeping Word's height: returns the picture's
+ * own height, or nothing for a picture without one.
+ */
+function paintCaption(dom: HTMLElement, node: ProseNode, floating: boolean) {
+  const html = floating ? String(node.attrs.caption || "") : ""
+  const at = Number(node.attrs.captionAt) || 0
+  const height = Number(node.attrs.height) || 0
+  let box = dom.querySelector<HTMLElement>(":scope > .image-caption")
+  if (!html || at <= 0 || height <= at) {
+    box?.remove()
+    return undefined
+  }
+  if (!box) {
+    box = document.createElement("div")
+    box.className = "image-caption"
+    box.contentEditable = "false"
+    dom.append(box)
+  }
+  if (box.dataset.html !== html) {
+    // Built by the .docx reader from the document's own text, escaped there.
+    box.innerHTML = html
+    box.dataset.html = html
+  }
+  const width = Number(node.attrs.width) || 0
+  box.style.width = width > 0 ? `${width}px` : ""
+  box.style.height = `${height - at}px`
+  return at
+}
+
 export function paintImage(dom: HTMLElement, node: ProseNode) {
   const floating = objectWrap(node.attrs.wrap) !== "inline"
   let image = dom.querySelector<HTMLImageElement>("img:not(.image-crop-ghost)")
@@ -1201,7 +1239,8 @@ export function paintImage(dom: HTMLElement, node: ProseNode) {
   // Hovering a picture shows its alt text, as Word does.
   image.title = image.alt
   const width = Number(node.attrs.width)
-  const height = Number(node.attrs.height)
+  const captioned = paintCaption(dom, node, floating)
+  const height = captioned ?? Number(node.attrs.height)
   image.style.width = width > 0 ? `${width}px` : ""
   image.style.height = height > 0 ? `${height}px` : "auto"
   image.style.maxWidth = "none"

@@ -65,4 +65,36 @@ describe("a numbered Word heading", () => {
     expect(paragraph).not.toContain('<w:numId w:val="0"/>')
     expect(paragraph).not.toContain("<w:outlineLvl")
   })
+
+  it("counts on at every level across headings with text between them", async () => {
+    // Chapter numbering as a manual has it: 1, 2, 2.1, 2.1.1 … each heading a list of its own between body text.
+    const level = (ilvl: number, text: string) =>
+      `<w:lvl w:ilvl="${ilvl}"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="${text}"/></w:lvl>`
+    const numbering =
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:numbering ' +
+      'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:abstractNum w:abstractNumId="0">' +
+      `${level(0, "%1")}${level(1, "%1.%2")}${level(2, "%1.%2.%3")}</w:abstractNum>` +
+      '<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>'
+    const heading = (ilvl: number, text: string) =>
+      `<w:p><w:pPr><w:pStyle w:val="Heading${ilvl + 1}"/><w:numPr><w:ilvl w:val="${ilvl}"/><w:numId w:val="1"/>` +
+      `</w:numPr></w:pPr><w:r><w:t>${text}</w:t></w:r></w:p><w:p><w:r><w:t>Body.</w:t></w:r></w:p>`
+    const body = [
+      heading(0, "One"),
+      heading(0, "Two"),
+      heading(1, "Two one"),
+      heading(2, "First"),
+      heading(2, "Second"),
+      heading(2, "Third"),
+    ].join("")
+    const pkg = await openPackage(new Uint8Array(readFileSync(path.join(AUTHORED, "f05_numbering.docx"))), "f05.docx")
+    const main = findPart(pkg, pkg.mainPartName)!
+    main.data = new TextEncoder().encode(decodeXml(main.data).replace("<w:body>", `<w:body>${body}`))
+    findPart(pkg, "/word/numbering.xml")!.data = new TextEncoder().encode(numbering)
+    const opened = await openDocxBytes(await writePackage(pkg), "chapters.docx")
+    const editor = editorOf(opened.view.html)
+    const markers = [...editor.view.dom.querySelectorAll<HTMLElement>("li[data-word-text]")].map(
+      (item) => `${item.dataset.wordText} ${item.textContent}`,
+    )
+    expect(markers.slice(0, 6)).toEqual(["1 One", "2 Two", "2.1 Two one", "2.1.1 First", "2.1.2 Second", "2.1.3 Third"])
+  })
 })

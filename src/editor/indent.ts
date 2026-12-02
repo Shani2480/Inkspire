@@ -482,6 +482,9 @@ export function fitWordMarkers(view: EditorView) {
 
 function listMarkers(doc: ProseNode) {
   const decorations: Decoration[] = []
+  // Each list family's counters so far: a list that continues the one before counts on at every level, as Word's
+  // numbering does (numbered headings, each a list of its own, showed 3.1.1 for Word's 2.1.3).
+  const families = new Map<string, WordNumbering>()
 
   const visit = (
     node: ProseNode,
@@ -514,16 +517,22 @@ function listMarkers(doc: ProseNode) {
         ]
       }
       const start = Number(node.attrs.start)
+      const family = node.type.name === "orderedList" ? String(node.attrs.listFamily ?? "") : ""
+      const continued = family && node.attrs.continueList ? families.get(family) : undefined
       const ownWord =
         levels.length > 0
-          ? new WordNumbering(
+          ? (continued ??
+            new WordNumbering(
               levels,
               node.type.name === "orderedList" && start > 0 ? start : undefined,
               Number(node.attrs.wordTab) > 0 ? Number(node.attrs.wordTab) : undefined,
-            )
+            ))
           : ownMarker
             ? null
             : word
+      if (family && ownWord && levels.length > 0) {
+        families.set(family, ownWord)
+      }
       node.forEach((child, offset) => visit(child, pos + 1 + offset, depth, nextKind, ownScheme, ownMarker, ownWord))
       return
     }

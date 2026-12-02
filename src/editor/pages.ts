@@ -1897,7 +1897,7 @@ function layoutPages(view: EditorView, measureCache: Map<number, MeasureCacheEnt
 
   /** "Keep lines together" (22.8): a paragraph that would be split by the page end moves whole to the next page. */
   const keepLinesTogether = (node: ProseNode, pos: number, lines: { height: number }[], bottom: number) => {
-    if (node.attrs.keepLines !== true) {
+    if (!styleKeeps(node, view.nodeDOM(pos), "keepLines")) {
       return
     }
     const total = lines.reduce((sum, line) => sum + line.height, 0) - bottom
@@ -1912,7 +1912,7 @@ function layoutPages(view: EditorView, measureCache: Map<number, MeasureCacheEnt
    * it. `following` is the height the next blocks need (their first lines, or all of a block kept with its own next).
    */
   const keepWithNext = (node: ProseNode, pos: number, lines: { height: number }[], following: () => number) => {
-    if (node.attrs.keepNext !== true) {
+    if (!styleKeeps(node, view.nodeDOM(pos), "keepNext")) {
       return
     }
     const own = lines.reduce((sum, line) => sum + line.height, 0)
@@ -1920,6 +1920,22 @@ function layoutPages(view: EditorView, measureCache: Map<number, MeasureCacheEnt
       overflow(pos)
       trailing = 0
     }
+  }
+
+  /**
+   * How far down from its paragraph's top an object that moves with text and that text wraps around reaches: Word
+   * moves the paragraph to the next page rather than let it run past the page's foot (a manual's exercise figure).
+   */
+  const floatRoom = (node: ProseNode, pos: number) => {
+    if (objectAnchoring(node.attrs.anchoring) !== "move" || node.attrs.relative === "margin") {
+      return 0
+    }
+    const wrap = objectWrap(node.attrs.wrap)
+    const dom = view.nodeDOM(pos)
+    if ((wrap !== "topBottom" && !wrapsBeside(wrap)) || !(dom instanceof HTMLElement)) {
+      return 0
+    }
+    return Math.max(0, Number(node.attrs.dy) || 0) + dom.offsetHeight
   }
 
   /** The height the blocks after child `index` of `parent` need to start on the page: see `keepWithNext`. */
@@ -1933,7 +1949,12 @@ function layoutPages(view: EditorView, measureCache: Map<number, MeasureCacheEnt
     }
     const next = parent.child(index + 1)
     const dom = view.nodeDOM(offset)
-    if (!(dom instanceof HTMLElement) || isFloating(next) || !next.isBlock) {
+    if (isFloating(next)) {
+      // An object that moves with the paragraph after it goes where that paragraph goes and needs its room there
+      // (`floatRoom`); the paragraph's own need is the next block's.
+      return Math.max(floatRoom(next, offset), followingNeed(parent, index + 1, base, depth + 1))
+    }
+    if (!(dom instanceof HTMLElement) || !next.isBlock) {
       return 0
     }
     if (!next.isTextblock) {
@@ -1944,7 +1965,7 @@ function layoutPages(view: EditorView, measureCache: Map<number, MeasureCacheEnt
       return outerHeight(dom)
     }
     const heights = lines.map((line) => line.height)
-    if (next.attrs.keepNext === true) {
+    if (styleKeeps(next, dom, "keepNext")) {
       return heights.reduce((sum, height) => sum + height, 0) + followingNeed(parent, index + 1, base, depth + 1)
     }
     // Word keeps two lines of the next paragraph with it, one when widow control is off or it has only one.
@@ -2125,6 +2146,11 @@ function layoutPages(view: EditorView, measureCache: Map<number, MeasureCacheEnt
       // A floating object takes no room in the flow. One that moves with text lands at its anchor, the paragraph
       // that follows it, plus its offset; the text then makes room for it from there.
       if (objectAnchoring(node.attrs.anchoring) === "move") {
+        const room = floatRoom(node, pos)
+        if (used > 0 && room > 0 && room <= contentHeight && used + room > contentHeight + 1) {
+          overflow(pos)
+          trailing = 0
+        }
         const page = breaks.length + 1
         // `used` already holds the bottom margin of the block above, which the next block's top margin collapses into.
         const from = node.attrs.relative === "margin" ? 0 : used
@@ -2148,7 +2174,7 @@ function layoutPages(view: EditorView, measureCache: Map<number, MeasureCacheEnt
     }
 
     // "Page break before" (22.8): the paragraph starts a page of its own, unless it already is at the top of one.
-    if (node.isTextblock && node.attrs.pageBreakBefore === true && (used > 0 || column > 0)) {
+    if (node.isTextblock && (used > 0 || column > 0) && styleKeeps(node, view.nodeDOM(pos), "pageBreakBefore")) {
       pushBreak(pos, true)
       trailing = 0
     }
@@ -3092,6 +3118,27 @@ function outerHeight(dom: HTMLElement) {
  * with no padding or border (a list's last paragraph's spacing ends up below the list), so it counts as the
  * block's own; `offsetHeight` leaves it out.
  */
+const STYLE_KEEPS = {
+  keepNext: "--word-keep-next",
+  keepLines: "--word-keep-lines",
+  pageBreakBefore: "--word-page-break-before",
+} as const
+
+/**
+ * Whether a paragraph keeps with the next, keeps its lines together or starts a page: set on it, or by its Word style
+ * (`word-styles.ts` sets these variables on the style's paragraphs; a paragraph's own setting is in its attributes).
+ */
+function styleKeeps(node: ProseNode, dom: Node | null, flag: keyof typeof STYLE_KEEPS) {
+  if (node.attrs[flag] === true) {
+    return true
+  }
+  // Only a paragraph or heading drawn in a Word style has them (a new document's headings are the app's own).
+  if ((!node.attrs.wordStyle && node.type.name !== "heading") || !(dom instanceof HTMLElement)) {
+    return false
+  }
+  return getComputedStyle(dom).getPropertyValue(STYLE_KEEPS[flag]).trim() === "1"
+}
+
 function edgeMargin(dom: HTMLElement, edge: "top" | "bottom"): number {
   const style = getComputedStyle(dom)
   const own = Math.max(0, parseFloat(style.getPropertyValue(`margin-${edge}`)) || 0)
