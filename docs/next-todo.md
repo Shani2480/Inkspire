@@ -94,8 +94,9 @@ keys in the Android Keystore; touch drag-to-reorder in the panes; an AAB for Goo
 Items built but not yet checked in Word, Chrome or the desktop app are collected in `verify-list.md`; tick them there, do not re-check them here.
 
 - [x] **20 real documents compared with Word (2026-12-01, v1.3.1):** seven public documents added and their
-      differences fixed (`changes.md`). Left, in `V1_SCOPE.md` "Known limits from the 20-document set": the body below
-      a header taller than the top margin (Word moves it down), STYLEREF headers per page, paragraph spacing and
+      differences fixed (`changes.md`). Left, in `V1_SCOPE.md` "Known limits from the 20-document set": the manual's
+      LibreOffice frames and two-column tables from page 11 (the "tall header" was a table-of-contents bug, fixed
+      in 1.3.2), STYLEREF headers per page, paragraph spacing and
       numbers in text boxes, in-line `wps` shapes drawn, sub-pixel table borders, and the LibreOffice manual's save
       (a floating picture beside equations, one picture group; 130 pages in Word for 129).
 - [x] **In-app updates (2026-12-01, v1.3.0):** Inkspire updates itself from the GitHub releases, as Cells

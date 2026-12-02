@@ -2283,7 +2283,12 @@ function layoutPages(view: EditorView, measureCache: Map<number, MeasureCacheEnt
       const rows = rowHeights(dom)
       if (rows.length > 1) {
         measureCount += 1
-        placeBlock(pos, top + rows[0]!, top, 0)
+        // The first row from the block's own top: a first row's space before that collapses through the block is
+        // `top` already, and counted twice it started every page after a long table of contents 16 px high (a manual).
+        const first = pageRows(dom)[0]!
+        const lead = (first.getBoundingClientRect().top - dom.getBoundingClientRect().top) / zoomOf(dom)
+        const firstRow = lead + exactHeight(first) + (parseFloat(getComputedStyle(first).marginBottom) || 0)
+        placeBlock(pos, top + firstRow, top, 0)
         for (let index = 1; index < rows.length; index += 1) {
           const row = rows[index]!
           if (used > 0 && used + row > contentHeight + 1) {

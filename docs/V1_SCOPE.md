@@ -63,8 +63,10 @@ they do in Word, and Word opens Inkspire's saves as they were.
 ## Known limits from the 20-document set (2026-12-01)
 
 - Running headers made of STYLEREF fields show the text the file stored, not each page's heading (the manual).
-- A header taller than the top margin: Word moves the body down below it; the app keeps the body at the margin
-  (the manual's pages, a résumé with a 0 top margin 19 px off). The main reason the manual has 132 pages.
+- From page 11 of the manual on, LibreOffice's frames (the "Exercise" boxes beside the text) and its two-column
+  tables of commands are drawn out of place, some over the header: the main reason it has more pages than in Word.
+  (Listed in 1.3.1 as a header taller than the margin; that was a table-of-contents counting bug, fixed in 1.3.2.)
+- A résumé with a 0 top margin starts 19 px off Word (cause not found yet).
 - Paragraph spacing, line spacing and list numbers inside Word text boxes are not drawn (the app's text box holds
   one run of text; a letter's address box).
 - Shapes in line with text (`wp:inline` with a `wps:wsp`) are kept and saved but not drawn (the thesis's grey

@@ -5,6 +5,20 @@ wrong or missing, what changed, where (files, tests), how it was checked, and wh
 story of each feature stays in `next-todo.md` under its section; `verify-list.md` holds what still needs a check
 in Word, Chrome or the desktop app.
 
+## 2026-12-02
+
+### Pages after a long table of contents start at the margin (v1.3.2)
+
+- What was wrong: in the LibreOffice manual every page after its four-page table of contents started 16 px above the
+  top margin (the chapter heading on page 8 at 105 px, Word's at 123 px). It looked like a tall header pushing Word's
+  body down, and was listed so in 1.3.1; the header is shorter than the margin.
+- Why: a table of contents that runs over pages is placed row by row (`pages.ts`). Its first row was counted as the
+  block's top margin plus the row with its margins, and the title's space before, which collapses through the block,
+  is both: 16 px counted twice, which the page's gap then took back.
+- Changed: the first row is measured from the block's own top (`lead`), so its space before counts once.
+- Checked: the manual's pages 4 to 10 start within 2 px of Word's; the six other documents with a table of contents
+  (three local, the form, the thesis, f12) draw every page as before.
+
 ## 2026-12-01
 
 ### Seven public documents compared with Word, and what they showed (v1.3.1)

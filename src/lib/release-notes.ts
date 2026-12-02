@@ -9,6 +9,16 @@ export type Release = { version: string; date: string; notes: ReleaseNote[] }
 
 export const RELEASES: Release[] = [
   {
+    version: "1.3.2",
+    date: "2026-12-02",
+    notes: [
+      {
+        title: "Pages after a long table of contents",
+        text: "In a document whose table of contents runs over several pages, every page after it started a little too high. They now start at the top margin, as in Word.",
+      },
+    ],
+  },
+  {
     version: "1.3.1",
     date: "2026-12-01",
     notes: [

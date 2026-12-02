@@ -70,8 +70,10 @@ This file is the overview; update it in the same commit as the work.
 - ✅ 1.3.1: seven public documents compared with Word (20 in all): heading indents, numbered headings, Google Docs
   fonts, Verdana's line, links, superscripts, horizontal lines, page-top and table-row breaks as Word's; files from
   old Word and LibreOffice save again (unreferenced parts, free ids, shared pictures, compatibility mode kept).
-- ⬜ From the 20 documents (`V1_SCOPE.md`, Known limits): the body below a tall header, STYLEREF headers per page,
-  paragraph formatting in text boxes, in-line shapes drawn.
+- ✅ 1.3.2: pages after a table of contents that runs over several pages start at the top margin (its first row's
+  space before was counted twice).
+- ⬜ From the 20 documents (`V1_SCOPE.md`, Known limits): the manual's LibreOffice frames and two-column tables from
+  page 11, STYLEREF headers per page, paragraph formatting in text boxes, in-line shapes drawn.
 - ✅ 1.2.1: tables break across pages as Word's (widow control in cells, no lone header row), hairline borders as
   tall as Word's (1/8 pt borders, Word's exact cell margins), no drift from rounded TOC rows or whole-pixel text
   boxes, right tabs in footers kept on the line.
