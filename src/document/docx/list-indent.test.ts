@@ -62,6 +62,35 @@ describe("a list item's own indent", () => {
   })
 })
 
+/** f04 with its bullets moved to a second level (text at `left`), as a list going on after a paragraph of other text. */
+async function deeperRun(left = 1080) {
+  const pkg = await openPackage(new Uint8Array(readFileSync(path.join(AUTHORED, "f04_bullets.docx"))), "f04.docx")
+  const numbering = findPart(pkg, "/word/numbering.xml")!
+  numbering.data = new TextEncoder().encode(
+    decodeXml(numbering.data).replace(
+      /(<w:lvl w:ilvl="0">.*?<\/w:lvl>)/,
+      `$1<w:lvl w:ilvl="1"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="-"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="${left}" w:hanging="360"/></w:pPr></w:lvl>`,
+    ),
+  )
+  const part = findPart(pkg, pkg.mainPartName)!
+  part.data = new TextEncoder().encode(decodeXml(part.data).replaceAll('<w:ilvl w:val="0"/>', '<w:ilvl w:val="1"/>'))
+  return writePackage(pkg)
+}
+
+describe("a list that opens at a deeper level", () => {
+  it("starts from the first level's place, so its items sit at their own level's indent and not one step further", async () => {
+    const opened = await openDocxBytes(await deeperRun(), "f04.docx")
+    // Level 0 at 720 twips, level 1 at 1080: 36pt for the list and an 18pt step to the items.
+    expect(opened.view.html).toContain(`data-word-indent="padding-left: 36pt; --list-indent-step: 18pt"`)
+  })
+
+  it("keeps every level at the same place when the numbering puts them there (a manual's numbered headings)", async () => {
+    const opened = await openDocxBytes(await deeperRun(720), "f04.docx")
+    // Not the editor's default 36pt a level, which pushed a third-level heading 96px in.
+    expect(opened.view.html).toContain(`data-word-indent="padding-left: 36pt; --list-indent-step: 0pt"`)
+  })
+})
+
 describe("a Word list's markers", () => {
   it("carries each level's text, format, start, hanging indent and font to the editor", async () => {
     const opened = await openDocxBytes(new Uint8Array(readFileSync(path.join(AUTHORED, "f05_numbering.docx"))))

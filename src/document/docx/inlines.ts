@@ -140,6 +140,8 @@ export type Projection = {
   paragraphStyleId?: string
   /** The paragraph being shown draws its spaces half an em wide (`halfSpaceParagraph`). */
   halfSpaces?: boolean
+  /** The section the body block being shown is in, whose page a floating object is placed on (`floatingLayout`). */
+  section?: SectionProps | null
 }
 
 export function projectionFor(doc: WordDocument): Projection {
@@ -481,7 +483,9 @@ function runContentHtml(content: RunContent, run: Run, ctx: Projection) {
       if (!media) {
         return ""
       }
-      const layout = content.layout ? floatingLayout(content.layout, content.cx, ctx.doc.section, content.cy) : null
+      const layout = content.layout
+        ? floatingLayout(content.layout, content.cx, ctx.section ?? ctx.doc.section, content.cy)
+        : null
       const theme = ctx.doc.preserved?.parts.find((item) => item.name.toLowerCase() === "/word/theme/theme1.xml")
       const look = readPictureLook(content.xml, theme ? decodeXml(theme.data) : null)
       const picture = imageHtml(
@@ -700,7 +704,9 @@ function chartPictureHtml(run: Run, ctx: Projection) {
     contentType: "image/svg+xml",
     data: new TextEncoder().encode(svg),
   }
-  const layout = drawing.layout ? floatingLayout(drawing.layout, drawing.cx, ctx.doc.section, drawing.cy) : null
+  const layout = drawing.layout
+    ? floatingLayout(drawing.layout, drawing.cx, ctx.section ?? ctx.doc.section, drawing.cy)
+    : null
   return imageHtml(
     picture,
     drawing.cx,
@@ -773,7 +779,9 @@ function modelPictureHtml(run: Run, ctx: Projection) {
     },
     shown: [width, height],
   }
-  const layout = drawing.layout ? floatingLayout(drawing.layout, drawing.cx, ctx.doc.section, drawing.cy) : null
+  const layout = drawing.layout
+    ? floatingLayout(drawing.layout, drawing.cx, ctx.section ?? ctx.doc.section, drawing.cy)
+    : null
   return imageHtml(
     picture,
     drawing.cx,
@@ -824,7 +832,9 @@ function diagramPictureHtml(run: Run, ctx: Projection) {
     contentType: "image/svg+xml",
     data: new TextEncoder().encode(svg),
   }
-  const layout = drawing.layout ? floatingLayout(drawing.layout, drawing.cx, ctx.doc.section, drawing.cy) : null
+  const layout = drawing.layout
+    ? floatingLayout(drawing.layout, drawing.cx, ctx.section ?? ctx.doc.section, drawing.cy)
+    : null
   return imageHtml(
     picture,
     drawing.cx,
@@ -969,7 +979,9 @@ function shapePictureHtml(run: Run, ctx: Projection) {
     contentType: "image/svg+xml",
     data: new TextEncoder().encode(svg),
   }
-  const layout = drawing.layout ? floatingLayout(drawing.layout, drawing.cx, ctx.doc.section, drawing.cy) : null
+  const layout = drawing.layout
+    ? floatingLayout(drawing.layout, drawing.cx, ctx.section ?? ctx.doc.section, drawing.cy)
+    : null
   return imageHtml(
     picture,
     drawing.cx,
@@ -1062,7 +1074,9 @@ function textBoxPictureHtml(run: Run, ctx: Projection) {
     contentType: "image/svg+xml",
     data: new TextEncoder().encode(svg),
   }
-  const layout = drawing.layout ? floatingLayout(drawing.layout, drawing.cx, ctx.doc.section, drawing.cy) : null
+  const layout = drawing.layout
+    ? floatingLayout(drawing.layout, drawing.cx, ctx.section ?? ctx.doc.section, drawing.cy)
+    : null
   return imageHtml(
     picture,
     drawing.cx,
@@ -1821,8 +1835,10 @@ export type InlineBuild = {
   revisionIds: Map<string, number>
   nextRevision: number
   theme?: ThemeFonts
-  /** The section the pictures sit in, for reading a floating picture's position the way it was opened. */
+  /** The body's last section, for reading a floating picture's position the way it was opened. */
   section?: SectionProps | null
+  /** The section each opened drawing sits in, where it is not the last (`drawingSection`). */
+  drawingSections?: Map<object, SectionProps | null>
   /** Part names already in the package (lower case), so a new chart's parts take free ones. */
   usedParts?: Set<string>
   /** The parts the reader keeps whole (a 3-D model's `.glb`), to carry a model into the app's own picture. */
@@ -2498,7 +2514,7 @@ function objectRun(node: JsonNode, build: InlineBuild, asPicture: boolean): Run 
     if (
       media &&
       sameSize &&
-      sameLayout(node, drawing.layout, drawing.cx, build.section, drawing.cy) &&
+      sameLayout(node, drawing.layout, drawing.cx, drawingSection(build, drawing), drawing.cy) &&
       rotationDegrees(drawing.rot) === (numberAttr(node.attrs?.rotate) ?? 0) &&
       sameCrop(node.attrs ?? {}, drawing.crop) &&
       Boolean(drawing.flipH) === Boolean(node.attrs?.flipH) &&
@@ -2528,7 +2544,7 @@ function objectRun(node: JsonNode, build: InlineBuild, asPicture: boolean): Run 
           cy,
           editorLayout(node),
           rotationRot(numberAttr(node.attrs?.rotate) ?? 0),
-          build.section,
+          drawing ? drawingSection(build, drawing) : build.section,
           typeof node.attrs?.objectNode === "string" && node.attrs.objectNode ? node.attrs.objectNode : undefined,
           undefined,
           pictureDrawingFormat(node.attrs ?? {}),
@@ -2693,7 +2709,7 @@ function modelRun(node: JsonNode, figure: JsonNode, build: InlineBuild): Run | n
     Math.round((drawing.cx ?? 0) / EMU_PER_PX) === width && Math.round((drawing.cy ?? 0) / EMU_PER_PX) === height
   if (
     !sameSize ||
-    !sameLayout(node, drawing.layout, drawing.cx, build.section, drawing.cy) ||
+    !sameLayout(node, drawing.layout, drawing.cx, drawingSection(build, drawing), drawing.cy) ||
     rotationDegrees(drawing.rot) !== (numberAttr(node.attrs?.rotate) ?? 0)
   ) {
     return null
@@ -2739,7 +2755,7 @@ function diagramRun(node: JsonNode, build: InlineBuild): Run | null {
     Math.round((drawing.cx ?? 0) / EMU_PER_PX) === width && Math.round((drawing.cy ?? 0) / EMU_PER_PX) === height
   if (
     sameSize &&
-    sameLayout(node, drawing.layout, drawing.cx, build.section, drawing.cy) &&
+    sameLayout(node, drawing.layout, drawing.cx, drawingSection(build, drawing), drawing.cy) &&
     rotationDegrees(drawing.rot) === (numberAttr(node.attrs?.rotate) ?? 0)
   ) {
     return structuredClone(origin)
@@ -2857,7 +2873,7 @@ function wordShapeRun(node: JsonNode, figure: JsonNode, build: InlineBuild): Run
     Math.round((drawing.cx ?? 0) / EMU_PER_PX) === width && Math.round((drawing.cy ?? 0) / EMU_PER_PX) === height
   if (
     sameSize &&
-    sameLayout(node, drawing.layout, drawing.cx, build.section, drawing.cy) &&
+    sameLayout(node, drawing.layout, drawing.cx, drawingSection(build, drawing), drawing.cy) &&
     rotationDegrees(drawing.rot) === (numberAttr(node.attrs?.rotate) ?? 0)
   ) {
     return structuredClone(origin)
@@ -2934,7 +2950,7 @@ function textBoxRun(node: JsonNode, figure: JsonNode, build: InlineBuild): Run |
       (!numberAttr(attrs.height) || Math.round((drawing.cy ?? 0) / EMU_PER_PX) === height)
     if (
       sameSize &&
-      sameLayout(node, drawing.layout, drawing.cx, build.section, drawing.cy) &&
+      sameLayout(node, drawing.layout, drawing.cx, drawingSection(build, drawing), drawing.cy) &&
       rotationDegrees(drawing.rot) === (numberAttr(node.attrs?.rotate) ?? 0)
     ) {
       return structuredClone(origin)
@@ -3048,7 +3064,7 @@ function chartRun(node: JsonNode, figure: JsonNode, object: string, build: Inlin
       Math.round((drawing.cx ?? 0) / EMU_PER_PX) === width && Math.round((drawing.cy ?? 0) / EMU_PER_PX) === height
     if (
       sameSize &&
-      sameLayout(node, drawing.layout, drawing.cx, build.section, drawing.cy) &&
+      sameLayout(node, drawing.layout, drawing.cx, drawingSection(build, drawing), drawing.cy) &&
       rotationDegrees(drawing.rot) === (numberAttr(node.attrs?.rotate) ?? 0)
     ) {
       return structuredClone(origin)
@@ -3273,6 +3289,25 @@ function editorLayout(node: JsonNode) {
     layout.wrapEdited = attrs.wrapEdited === true
   }
   return layout
+}
+
+/** The section an opened drawing sits in, whose page placed it when it was opened. */
+function drawingSection(build: InlineBuild, drawing: object) {
+  return build.drawingSections?.get(drawing) ?? build.section
+}
+
+/** The section each body block is in: the next section break's, or the body's last section. */
+export function blockSections(blocks: Block[], last: SectionProps | null): (SectionProps | null)[] {
+  const sections: (SectionProps | null)[] = []
+  let section = last
+  for (let index = blocks.length - 1; index >= 0; index -= 1) {
+    const block = blocks[index]!
+    if (block.kind === "paragraph" && block.sectionBreak) {
+      section = block.sectionBreak
+    }
+    sections[index] = section
+  }
+  return sections
 }
 
 /** Whether the picture still has the wrap, place and wrapping options it was opened with. */

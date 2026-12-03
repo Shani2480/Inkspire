@@ -7,6 +7,9 @@ until a check fails. Collected on 2026-10-24 from the "not checked / not verifie
 
 ## Needs Microsoft Word (open the saved .docx in Word)
 
+- [ ] **1.3.4 floating figures in a section with other margins (2026-12-03)** — save the LibreOffice manual after
+      moving one right-aligned figure in chapter 2 and one left alone: in Word the moved one sits where the app put
+      it, the other at the column's right edge as before (the save reads positions with the figure's own section).
 - [x] **1.3.1 saves of the public documents in Word (2026-12-01)** — the form, a letter, the CV, the résumé, the
       thesis and the LibreOffice manual open in Word after a save with their page counts (the manual 130 for 129,
       see `V1_SCOPE.md`); 0 new validator errors (the manual keeps LibreOffice's own 23).

@@ -5,6 +5,39 @@ wrong or missing, what changed, where (files, tests), how it was checked, and wh
 story of each feature stays in `next-todo.md` under its section; `verify-list.md` holds what still needs a check
 in Word, Chrome or the desktop app.
 
+## 2026-12-03
+
+### The manual's pages in register: lists, figures, page gaps (v1.3.4)
+
+Found on the LibreOffice manual from page 14 on, where the text drew lower and lower on its page sheets (the gap
+before page 22's text was 200 px too low, a page's footnote showed above the next page's header). Each was traced by
+recording where the paginator placed every block and comparing it with where it was drawn. Pages 1 to 42 now draw on
+their sheets; the manual has 131 pages (Word 129, 1.3.3 drew 136).
+
+- **A list that opens at a deeper level** (a list going on after a paragraph of other text) is placed from its first
+  level (`listGeometry`, `deepStart` in `project.ts`): its text started at its own level's indent and then one more
+  step (48 px too far right), so lines wrapped more. **A zero step between levels** is kept: numbered headings whose
+  levels all start at the margin were indented 36 pt a level (`list-indent.test.ts`).
+- **A floating object is placed on its own section's page** (`ctx.section`, `blockSections`): its alignment used the
+  body's last section, whose margins in the manual are 1800 twips, not 1134, so right-aligned figures sat 89 px too
+  far left. Saving reads the position back with the same section (`drawingSections`), so the figure is still saved
+  as aligned (`captioned-figure.test.ts`). The saved manual keeps all its 102 alignments.
+- **An object moving with text may run into the bottom margin** without taking its paragraph to the next page; it
+  moves only when it would pass the page's edge (Figure 6 stays at the foot of page 14 as in Word).
+- **Floats beside the text that overlap stack**: a figure starting beside another's caption had its room drawn under
+  the first one at full height, past the page foot (`reserveBands`).
+- **The page gap starts below a float that reaches past the page's last line** (it clears it): sized from the last
+  line, the next page's text started 97 px low (`pushBreak`).
+- **Line measuring skips a page gap's footnotes and a picture's caption**: a page break inside a paragraph drew the
+  page's footnotes in it, which were taken for a line of the paragraph and placed twice (400 px off from page 17).
+- **Objects in a line count to its height** (`inlineObjects`): a 144 px picture in line with a caption's text was
+  counted as one line of text (31 px), and every page after drew 155 px low.
+- Tooling: the audit's page captures wait until the page breaks stop moving (`--pages` was 2.5 s after opening).
+- Checked: the 14 other documents draw every page as in 1.3.3; the manual saves with the original's validator errors.
+- Left: the manual's layout does not settle (it gives up after 5 passes, as 1.3.3 did): a paragraph after a figure at
+  page 60's foot wraps narrower or wider depending on where the last pass split it. From page 43 its pages are still
+  off their sheets.
+
 ## 2026-12-02
 
 ### The manual's chapter 2: hyphens, heading numbers, figures and style keeps (v1.3.3)

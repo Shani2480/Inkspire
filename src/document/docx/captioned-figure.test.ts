@@ -50,12 +50,17 @@ afterEach(() => {
   editors.splice(0).forEach((editor) => editor.destroy())
 })
 
-async function withFrame() {
+/** A section break whose section has 2 cm side margins, narrower than the body's last section's 1 inch. */
+const NARROW_SECTION =
+  '<w:p><w:pPr><w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1134" w:bottom="1440" ' +
+  'w:left="1134" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:pPr></w:p>'
+
+async function withFrame(section = "") {
   const pkg = await openPackage(new Uint8Array(readFileSync(PICTURE)), "f13.docx")
   const part = findPart(pkg, pkg.mainPartName)!
   const xml = decodeXml(part.data)
   const relId = /r:embed="([^"]+)"/.exec(xml)![1]!
-  part.data = new TextEncoder().encode(xml.replace("<w:body>", `<w:body>${frame(relId)}`))
+  part.data = new TextEncoder().encode(xml.replace("<w:body>", `<w:body>${frame(relId)}${section}`))
   return writePackage(pkg)
 }
 
@@ -102,5 +107,35 @@ describe("a captioned figure from LibreOffice (a frame of a picture and its capt
     const xml = decodeXml(findPart(pkg, pkg.mainPartName)!.data)
     expect(xml).toContain("<w:txbxContent>")
     expect(xml).toContain("Figure 1: A caption")
+  })
+})
+
+describe("a figure aligned in a section that is not the last", () => {
+  it("is placed on its own section's page and saved as aligned", async () => {
+    const opened = await openDocxBytes(await withFrame(NARROW_SECTION), "figure.docx")
+    const editor = new Editor({
+      extensions: createExtensions().filter((extension) => extension.name !== "spellcheck"),
+      content: opened.view.html,
+    })
+    editors.push(editor)
+    let x: unknown = null
+    editor.state.doc.descendants((node) => {
+      if (node.type.name === "image" && node.attrs.caption) {
+        x = node.attrs.x
+      }
+    })
+    // At the right of its section's 642.5px column, not of the last section's 601.7px one (a manual's figures).
+    expect(Math.abs(Number(x) - 442.5)).toBeLessThanOrEqual(1)
+    const saved = await saveDocxBytes({
+      json: editor.getJSON(),
+      chrome: opened.view.chrome,
+      props: opened.view.props,
+      word: opened.word,
+      unchanged: false,
+      fileName: "figure.docx",
+    })
+    const pkg = await openPackage(saved.bytes, "figure.docx")
+    const xml = decodeXml(findPart(pkg, pkg.mainPartName)!.data)
+    expect(xml).toContain('<wp:positionH relativeFrom="column"><wp:align>right</wp:align></wp:positionH>')
   })
 })

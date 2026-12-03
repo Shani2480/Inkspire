@@ -74,8 +74,10 @@ This file is the overview; update it in the same commit as the work.
   space before was counted twice).
 - ✅ 1.3.3: non-breaking hyphens as text, heading numbers counted on across lists, captions under LibreOffice
   figures, floats that do not fit take their paragraph to the next page, keep settings from paragraph styles.
-- ⬜ From the 20 documents (`V1_SCOPE.md`, Known limits): the manual's extra pages (chapter 3 and frames holding
-  shapes), STYLEREF headers per page, paragraph formatting in text boxes, in-line shapes drawn.
+- ✅ 1.3.4: the manual's pages 1 to 42 on their sheets (list indents from level 0, floats on their own section's
+  page, stacked and cleared side floats, page-gap notes and in-line pictures in line heights).
+- ⬜ From the 20 documents (`V1_SCOPE.md`, Known limits): the manual's layout that never settles (a paragraph split
+  beside a figure), frames holding shapes, STYLEREF headers per page, paragraph formatting in text boxes, in-line shapes drawn.
 - ✅ 1.2.1: tables break across pages as Word's (widow control in cells, no lone header row), hairline borders as
   tall as Word's (1/8 pt borders, Word's exact cell margins), no drift from rounded TOC rows or whole-pixel text
   boxes, right tabs in footers kept on the line.

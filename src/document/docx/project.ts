@@ -62,6 +62,7 @@ import {
   payloadInlines,
   placeCommentRanges,
   projectionFor,
+  blockSections,
   type EditorNote,
   type InlineBuild,
   type JsonNode,
@@ -280,6 +281,7 @@ export function editorToWord(
   const build = newBuild(source, documentStyles, origins)
   const section = sectionFromChrome(chrome, source?.section ?? null)
   build.section = source?.section ?? section
+  build.drawingSections = source ? drawingSections(source) : undefined
   build.toc = linkTocEntries(json, section, documentStyles)
   build.numbering = ensureListNumbering(build.numbering, json, build)
   const blocks = blocksFromNodes(json.content ?? [], build, 0, true)
@@ -741,6 +743,22 @@ function highestDrawingId(doc: WordDocument) {
   return highest
 }
 
+/** The section each of the body's drawings sits in, for reading their positions back as they were opened. */
+function drawingSections(doc: WordDocument) {
+  const map = new Map<object, SectionProps | null>()
+  const sections = blockSections(doc.blocks, doc.section)
+  doc.blocks.forEach((block, index) => {
+    for (const run of runsIn([block])) {
+      for (const item of run.content) {
+        if (item.kind === "drawing") {
+          map.set(item, sections[index]!)
+        }
+      }
+    }
+  })
+  return map
+}
+
 function runsIn(blocks: Block[]): Run[] {
   const runs: Run[] = []
   const visit = (inlines: Inline[]) => {
@@ -764,7 +782,12 @@ function runsIn(blocks: Block[]): Run[] {
 function blocksToHtml(blocks: Block[], ctx: Projection) {
   let html = ""
   let index = 0
+  // The body's blocks are in their sections; blocks inside them (a table's) are in their block's.
+  const sections = blocks === ctx.doc.blocks ? blockSections(blocks, ctx.doc.section) : null
   while (index < blocks.length) {
+    if (sections) {
+      ctx.section = sections[index]
+    }
     const block = blocks[index]
     const bibliography = readBibliographyAt(blocks, index)
     if (bibliography) {
@@ -880,7 +903,7 @@ function listAttributes(tag: string, numId: number, items: Paragraph[], ctx: Pro
   const { left, step } = listGeometry(numId, items, ctx)
   const indent =
     left !== undefined
-      ? `padding-left: ${left / 20}pt${step !== undefined && step > 0 ? `; --list-indent-step: ${step / 20}pt` : ""}`
+      ? `padding-left: ${left / 20}pt${step !== undefined && step >= 0 ? `; --list-indent-step: ${step / 20}pt` : ""}`
       : ""
   return `${tag === "ol" && start !== 1 ? ` start="${start}"` : ""}${numbering} data-word-list="1"${
     indent ? ` data-word-indent="${indent}"` : ""
@@ -892,11 +915,28 @@ function itemLeft(item: Paragraph, numId: number, ctx: Projection) {
   return item.pPr.ind?.left ?? numberingLevel(ctx.doc.numbering, numId, item.pPr.numPr?.ilvl ?? 0)?.pPr.ind?.left
 }
 
+/**
+ * Where the first level would start in a run that opens deeper (a list going on after a paragraph of other text):
+ * the first level's place in the numbering, moved as far as the first item's own indent moves it from its level's.
+ */
+function deepStart(first: Paragraph | undefined, numId: number, ctx: Projection) {
+  const top = numberingLevel(ctx.doc.numbering, numId, 0)?.pPr.ind?.left
+  if (!first) {
+    return top
+  }
+  const own = itemLeft(first, numId, ctx)
+  const its = numberingLevel(ctx.doc.numbering, numId, first.pPr.numPr?.ilvl ?? 0)?.pPr.ind?.left
+  if (top === undefined || own === undefined || its === undefined) {
+    return own ?? top
+  }
+  return top + own - its
+}
+
 /** Where a run of list items starts its text (twips from the margin), and the step to each deeper level. */
 function listGeometry(numId: number, items: Paragraph[], ctx: Projection) {
   const level = numberingLevel(ctx.doc.numbering, numId, 0)
-  const first = items.find((item) => (item.pPr.numPr?.ilvl ?? 0) === 0) ?? items[0]
-  const left = (first && itemLeft(first, numId, ctx)) ?? level?.pPr.ind?.left
+  const top = items.find((item) => (item.pPr.numPr?.ilvl ?? 0) === 0)
+  const left = top ? (itemLeft(top, numId, ctx) ?? level?.pPr.ind?.left) : deepStart(items[0], numId, ctx)
   const deeper = items.find((item) => (item.pPr.numPr?.ilvl ?? 0) > 0)
   const deeperLeft = deeper ? itemLeft(deeper, numId, ctx) : numberingLevel(ctx.doc.numbering, numId, 1)?.pPr.ind?.left
   const depth = deeper?.pPr.numPr?.ilvl ?? 1

@@ -1493,6 +1493,8 @@ function layoutPages(view: EditorView, measureCache: Map<number, MeasureCacheEnt
    * Ends the page; `next` is the section the next page is in (a section break starts the next one). `fillAt` is where
    * the columns' filler goes when not at the break: before a page break's mark, which is drawn across the columns.
    */
+  /** Where the last band beside the text on each side ends on the page (`reserveBands`). */
+  let sideEnds = { page: 0, left: 0, right: 0 }
   const pushBreak = (pos: number, manual: boolean, next = section, fillAt = pos, again = false) => {
     if (web) {
       return
@@ -1530,7 +1532,10 @@ function layoutPages(view: EditorView, measureCache: Map<number, MeasureCacheEnt
       startNotes()
       return
     }
-    const fill = Math.max(0, fullHeight - used)
+    // The gap clears the floats beside the text: one reaching below the page's last line starts it that much lower
+    // (a figure beside a page's last lines put the next page 97 px low, and each page after).
+    const beside = sideEnds.page === breaks.length + 1 ? Math.max(sideEnds.left, sideEnds.right) : 0
+    const fill = Math.max(0, fullHeight - Math.max(used, beside))
     // Space after that ran past the foot is already drawn above the gap: the next page starts where it would have.
     const over = spilled
     spilled = 0
@@ -1578,6 +1583,9 @@ function layoutPages(view: EditorView, measureCache: Map<number, MeasureCacheEnt
 
   const reserveBands = (pos: number, height: number) => {
     const page = breaks.length + 1
+    if (sideEnds.page !== page) {
+      sideEnds = { page, left: 0, right: 0 }
+    }
     for (const band of pending) {
       if (band.placed || band.page !== page) {
         continue
@@ -1587,11 +1595,17 @@ function layoutPages(view: EditorView, measureCache: Map<number, MeasureCacheEnt
         continue
       }
       if (band.side) {
-        // Beside the text: a float from the line the object starts on, which takes no height of its own.
+        // Beside the text: a float from the line the object starts on, which takes no height of its own. Floats on
+        // one side stack, so one that starts beside the last (a figure over another's caption) starts where that
+        // ends and is shorter by as much: drawn whole, it ran past the page's foot and pushed the pages after down.
+        const from = Math.max(used, band.y, sideEnds[band.side.float])
         const offset = Math.max(0, Math.round(band.y - used))
-        const reach = Math.round(bandEnd - Math.max(used, band.y))
-        bands.push({ pos, height: reach, side: { ...band.side, offset } })
+        const reach = Math.round(bandEnd - from)
         band.placed = true
+        if (reach > 0) {
+          bands.push({ pos, height: reach, side: { ...band.side, offset } })
+          sideEnds[band.side.float] = bandEnd
+        }
         continue
       }
       const reserve = Math.max(0, band.y - used) + band.height
@@ -1923,8 +1937,9 @@ function layoutPages(view: EditorView, measureCache: Map<number, MeasureCacheEnt
   }
 
   /**
-   * How far down from its paragraph's top an object that moves with text and that text wraps around reaches: Word
-   * moves the paragraph to the next page rather than let it run past the page's foot (a manual's exercise figure).
+   * How far down from its paragraph's top an object that moves with text and that text wraps around reaches, less
+   * the bottom margin it may run into: Word moves the paragraph to the next page rather than let the object run past
+   * the page's edge (a manual's exercise figure), and lets one that only reaches into the margin stay (its Figure 6).
    */
   const floatRoom = (node: ProseNode, pos: number) => {
     if (objectAnchoring(node.attrs.anchoring) !== "move" || node.attrs.relative === "margin") {
@@ -1935,7 +1950,8 @@ function layoutPages(view: EditorView, measureCache: Map<number, MeasureCacheEnt
     if ((wrap !== "topBottom" && !wrapsBeside(wrap)) || !(dom instanceof HTMLElement)) {
       return 0
     }
-    return Math.max(0, Number(node.attrs.dy) || 0) + dom.offsetHeight
+    const reach = Math.max(0, Number(node.attrs.dy) || 0) + dom.offsetHeight
+    return Math.max(0, reach - sectionMetrics[section]!.marginBottom)
   }
 
   /** The height the blocks after child `index` of `parent` need to start on the page: see `keepWithNext`. */
@@ -3191,7 +3207,9 @@ function measureLines(view: EditorView, dom: HTMLElement) {
     const text = current as Text
     // Raised or lowered text (a note's reference mark, a superscript) sits above or below its line's top: taken for a
     // line of its own, it made a paragraph with one 2 to 3 px taller than drawn, and each page with a footnote short.
-    if (text.parentElement?.closest(".line-number, .object-band, sup, sub")) {
+    // Nor the notes a page break inside the paragraph shows at the page's foot (taken for a line of the paragraph,
+    // it was placed twice and the pages after drew 400 px off their sheets), nor a picture's caption.
+    if (text.parentElement?.closest(".line-number, .object-band, .page-gap, .image-caption, sup, sub")) {
       current = walker.nextNode()
       continue
     }
@@ -3217,6 +3235,15 @@ function measureLines(view: EditorView, dom: HTMLElement) {
       found.push({ pos, top, height: rect.height / zoom, bottom: rect.bottom, lead })
     }
     current = walker.nextNode()
+  }
+  // Pictures and other objects in the line raise it: one taller than the text (a picture beside a caption's text) was
+  // left out, its paragraph counted a line of text high and the pages after drawn as much lower than planned.
+  for (const object of inlineObjects(dom)) {
+    const rect = object.getBoundingClientRect()
+    const pos = rect.height >= 1 ? view.posAtDOM(object, 0) : -1
+    if (pos >= 0) {
+      found.push({ pos, top: rect.top, height: rect.height / zoom, bottom: rect.bottom, lead: 0 })
+    }
   }
 
   // In columns a paragraph's lines go on at the next column's top: in text order, a line above the one before it
@@ -3256,6 +3283,11 @@ function measureLines(view: EditorView, dom: HTMLElement) {
   if (last && step > 0) {
     last.height = Math.max(last.height, step)
   }
+  // The last line reaches down to the foot of what is in it (the text under a picture's foot).
+  const lastFound = last ? found.find((item) => item.pos === last.pos) : undefined
+  if (last && lastFound && Number.isFinite(lineBottom)) {
+    last.height = Math.max(last.height, (lineBottom - lastFound.top) / zoom)
+  }
   // The text's box is whole pixels (17 px for a line drawn 16.27 px high): the last line is held to what the
   // paragraph is drawn, or each paragraph counted up to a pixel taller than drawn (a report's pages ended 10 px early,
   // the next page's text drawn as much too high). Bordered paragraphs are given their room in `borderRoom`.
@@ -3267,6 +3299,31 @@ function measureLines(view: EditorView, dom: HTMLElement) {
     }
   }
   return lines
+}
+
+/**
+ * The objects drawn in a paragraph's lines (a picture in line with the text, a chart, a shape): each outermost one
+ * that is not text, takes room in its line (not placed apart, not floating) and is not a page's gap, band or number.
+ */
+function inlineObjects(dom: HTMLElement) {
+  const objects: HTMLElement[] = []
+  for (const element of dom.querySelectorAll<HTMLElement>("img, svg, canvas, [contenteditable='false']")) {
+    if (
+      element.closest(".line-number, .object-band, .object-wrap, .page-gap, .image-caption, sup, sub") ||
+      objects.some((object) => object.contains(element))
+    ) {
+      continue
+    }
+    const style = getComputedStyle(element)
+    if (style.position === "absolute" || style.position === "fixed" || style.float !== "none") {
+      continue
+    }
+    if (element.closest(".object-frame") && element.closest(".object-frame") !== element) {
+      continue
+    }
+    objects.push(element)
+  }
+  return objects
 }
 
 /**

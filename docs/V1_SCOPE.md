@@ -63,9 +63,10 @@ they do in Word, and Word opens Inkspire's saves as they were.
 ## Known limits from the 20-document set (2026-12-01)
 
 - Running headers made of STYLEREF fields show the text the file stored, not each page's heading (the manual).
-- The manual has 136 pages for Word's 129 (1.3.3): pages 4 to 14 start as Word's; from page 14 it runs a figure
-  behind, and early in chapter 3 two more pages behind. Its frames that hold shapes and a caption (two shapes side
-  by side) are drawn as an empty picture.
+- The manual has 131 pages for Word's 129 (1.3.4); pages 1 to 42 draw on their sheets. Its layout does not settle:
+  a paragraph split beside a figure at a page's foot wraps differently each pass, and the paginator stops after 5
+  passes, so from page 43 the text is drawn off its sheets. Its frames that hold shapes and a caption are drawn as
+  an empty picture.
 - A résumé with a 0 top margin starts 19 px off Word (cause not found yet).
 - Paragraph spacing, line spacing and list numbers inside Word text boxes are not drawn (the app's text box holds
   one run of text; a letter's address box).

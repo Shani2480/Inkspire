@@ -9,6 +9,28 @@ export type Release = { version: string; date: string; notes: ReleaseNote[] }
 
 export const RELEASES: Release[] = [
   {
+    version: "1.3.4",
+    date: "2026-12-03",
+    notes: [
+      {
+        title: "Long documents with figures stay on their pages",
+        text: "In documents with many figures beside the text, the text no longer drifts down the pages, so footnotes and page numbers stay where they belong.",
+      },
+      {
+        title: "Figures in the right place",
+        text: "Figures aligned to a side sit where Word puts them in documents whose sections have different margins, and a figure that only reaches into the bottom margin stays on its page.",
+      },
+      {
+        title: "List and heading indents",
+        text: "A list that goes on after a paragraph of other text keeps its own indent, and numbered headings set at the margin stay there.",
+      },
+      {
+        title: "Lines with pictures",
+        text: "A line with a picture in it takes the picture's height when pages are laid out.",
+      },
+    ],
+  },
+  {
     version: "1.3.3",
     date: "2026-12-02",
     notes: [
