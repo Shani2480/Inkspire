@@ -25,6 +25,7 @@ import {
   type FloatRect,
 } from "@/editor/table-float"
 import { PX_PER_CM } from "@/editor/table-props"
+import { katexIfLoaded, loadKatex } from "@/lib/katex-lazy"
 import type { PageMetrics } from "@/document/page-setup"
 import {
   isFloating,
@@ -187,8 +188,11 @@ type MeasureCacheEntry =
   | { kind: "text"; node: ProseNode; lines: PageLine[]; top: number; bottom: number }
   | { kind: "block"; node: ProseNode; height: number; top: number; bottom: number }
 
-/** A paragraph's line as pagination places it; `extra`, a multiple's space below its text, may run past the foot. */
-type PageLine = { pos: number; height: number; extra?: number }
+/**
+ * A paragraph's line as pagination places it; `extra`, a multiple's space below its text, may run past the foot;
+ * `turned`, the page it was drawn on after a page break inside its paragraph, at that page's width (`placeLines`).
+ */
+type PageLine = { pos: number; height: number; extra?: number; turned?: number }
 
 /** First document position where `before` and `after` differ. */
 export function firstContentDiff(before: ProseNode, after: ProseNode): number {
@@ -279,6 +283,7 @@ function paginationPlugin(storage: PaginationStorage) {
           if (view.state.doc !== seen) {
             seen = view.state.doc
             retries = 0
+            awaitEquations()
           }
           const pageSetup = useDocumentStore.getState().pageSetup
           const pageView = useViewStore.getState().movement === "side" ? 1 : useViewStore.getState().pageView
@@ -497,6 +502,39 @@ function paginationPlugin(storage: PaginationStorage) {
             schedule()
           }
         })
+      }
+
+      /**
+       * Equations show their TeX source until KaTeX and its fonts have loaded, and the source is about three times as
+       * wide: once they are drawn the pages are laid out again. The editor's resize did not always do it, and a
+       * manual's equations stayed measured a line each, its pages drawn 200 px off their sheets from there on.
+       */
+      let equationsAwaited = katexIfLoaded() !== null
+      const awaitEquations = () => {
+        if (equationsAwaited) {
+          return
+        }
+        let found = false
+        view.state.doc.descendants((node) => {
+          found ||= node.type.name === "equation"
+          return !found
+        })
+        if (!found) {
+          return
+        }
+        equationsAwaited = true
+        void loadKatex()
+          .then(() => new Promise((resolve) => requestAnimationFrame(resolve)))
+          .then(() => document.fonts?.ready)
+          .then(() => {
+            if (view.isDestroyed) {
+              return
+            }
+            forceFull = true
+            measureCache.clear()
+            placedDoc = null
+            schedule()
+          })
       }
 
       schedule()
@@ -1608,13 +1646,17 @@ function layoutPages(view: EditorView, measureCache: Map<number, MeasureCacheEnt
         }
         continue
       }
-      const reserve = Math.max(0, band.y - used) + band.height
+      // The band clears the floats beside the text (`clear: both`), as the page's gap does (`pushBreak`): one reaching
+      // below the text starts it that much lower (a figure under a smaller one beside a paragraph drew every page after
+      // 37 px low in a manual).
+      const start = Math.max(used, sideEnds.left, sideEnds.right)
+      const reserve = Math.max(0, band.y - start) + band.height
       if (reserve <= 0) {
         band.placed = true
         continue
       }
       bands.push({ pos, height: Math.round(reserve) })
-      used += reserve
+      used = start + reserve
       band.placed = true
       if (used > contentHeight + 1) {
         overflow(pos)
@@ -1669,6 +1711,14 @@ function layoutPages(view: EditorView, measureCache: Map<number, MeasureCacheEnt
     trailing = bottom
   }
 
+  /**
+   * Whether the text has got to beside a figure on this page. A line the last layout drew on the next page (`turned`)
+   * is as wide as that page's lines: brought back up beside the figure it would wrap again, narrower, so it stays where
+   * that layout broke the paragraph. Moved up, the paragraph took more lines and went back down on the next layout, and so
+   * on, and every page after was drawn off its sheet (a manual's page 60).
+   */
+  const besideFloat = () => sideEnds.page === breaks.length + 1 && Math.max(sideEnds.left, sideEnds.right) > used + 1
+
   const placeLines = (lines: PageLine[], pos: number, top: number, bottom: number, widowControl = false) => {
     // Widow/orphan control (22.8): where the page end would leave one line alone, the break moves to keep two. Only
     // when the lines land as predicted (no band or column change in between), or the extra break would be wrong.
@@ -1690,7 +1740,10 @@ function layoutPages(view: EditorView, measureCache: Map<number, MeasureCacheEnt
     const startBreaks = breaks.length
     const startColumn = column
     lines.forEach((line, index) => {
-      if (index === forced && breaks.length === startBreaks && column === startColumn) {
+      if (
+        (index === forced && breaks.length === startBreaks && column === startColumn) ||
+        (index > 0 && line.turned === breaks.length + 2 && besideFloat())
+      ) {
         overflow(index === 0 ? pos : line.pos)
         trailing = 0
         reserveBands(index === 0 ? pos : line.pos, line.height)
@@ -1974,7 +2027,12 @@ function layoutPages(view: EditorView, measureCache: Map<number, MeasureCacheEnt
       return 0
     }
     if (!next.isTextblock) {
-      return next.type.name === "pageBreak" || next.type.name === "sectionBreak" ? 0 : outerHeight(dom)
+      if (next.type.name === "pageBreak" || next.type.name === "sectionBreak") {
+        return 0
+      }
+      // One laid out row by row needs only its first row there (an index's heading went alone to the page after).
+      const rows = dom.hasAttribute("data-page-rows") ? rowHeights(dom) : []
+      return rows.length > 1 ? rows[0]! + edgeMargin(dom, "top") : outerHeight(dom)
     }
     const lines = measureLines(view, dom)
     if (lines.length === 0) {
@@ -2208,7 +2266,10 @@ function layoutPages(view: EditorView, measureCache: Map<number, MeasureCacheEnt
     if (
       hit?.kind === "block" &&
       !(
-        (node.type.name === "table" || node.type.name === "tableOfContents" || (isContainer(node) && !unequal)) &&
+        (node.type.name === "table" ||
+          node.type.name === "tableOfContents" ||
+          node.type.name === "documentIndex" ||
+          (isContainer(node) && !unequal)) &&
         overruns(hit.height, hit.top)
       )
     ) {
@@ -2321,7 +2382,7 @@ function layoutPages(view: EditorView, measureCache: Map<number, MeasureCacheEnt
     const bottom = edgeMargin(dom, "bottom")
     remember(pos, { kind: "block", node, height, top, bottom })
     if (dom.hasAttribute("data-page-rows") && overruns(height, top)) {
-      // A table of contents longer than the room left goes on row by row, as Word's paragraphs do.
+      // A table of contents or an index longer than the room left goes on row by row, as Word's paragraphs do.
       const rows = rowHeights(dom)
       if (rows.length > 1) {
         measureCount += 1
@@ -3200,7 +3261,7 @@ function boxEdge(style: CSSStyleDeclaration, edge: "top" | "bottom") {
 
 function measureLines(view: EditorView, dom: HTMLElement) {
   const zoom = zoomOf(dom)
-  const found: { pos: number; top: number; height: number; bottom: number; lead: number }[] = []
+  const found: { pos: number; top: number; height: number; bottom: number; lead: number; left: number }[] = []
   const walker = document.createTreeWalker(dom, NodeFilter.SHOW_TEXT)
   let current = walker.nextNode()
   while (current) {
@@ -3232,17 +3293,18 @@ function measureLines(view: EditorView, dom: HTMLElement) {
         continue
       }
       const top = run && lead > 0 ? rect.top + (rect.height - single * zoom) / 2 : rect.top
-      found.push({ pos, top, height: rect.height / zoom, bottom: rect.bottom, lead })
+      found.push({ pos, top, height: rect.height / zoom, bottom: rect.bottom, lead, left: rect.left })
     }
     current = walker.nextNode()
   }
   // Pictures and other objects in the line raise it: one taller than the text (a picture beside a caption's text) was
   // left out, its paragraph counted a line of text high and the pages after drawn as much lower than planned.
-  for (const object of inlineObjects(dom)) {
+  const objects = inlineObjects(dom)
+  for (const object of objects) {
     const rect = object.getBoundingClientRect()
     const pos = rect.height >= 1 ? view.posAtDOM(object, 0) : -1
     if (pos >= 0) {
-      found.push({ pos, top: rect.top, height: rect.height / zoom, bottom: rect.bottom, lead: 0 })
+      found.push({ pos, top: rect.top, height: rect.height / zoom, bottom: rect.bottom, lead: 0, left: rect.left })
     }
   }
 
@@ -3250,7 +3312,7 @@ function measureLines(view: EditorView, dom: HTMLElement) {
   // starts a column, and the one before keeps its own height.
   const inColumns = dom.closest(".column-section-body, .page-editor[data-columns]") !== null
   found.sort((a, b) => (inColumns ? a.pos - b.pos || a.top - b.top : a.top - b.top || a.pos - b.pos))
-  const lines: { pos: number; height: number }[] = []
+  const lines: PageLine[] = []
   // The foot of the line being gathered: text of another size in it (smaller, lower on the page) has its middle
   // above that foot, the next line's text below it.
   let lineBottom = -Infinity
@@ -3271,11 +3333,12 @@ function measureLines(view: EditorView, dom: HTMLElement) {
     }
     lineBottom = line.bottom
     lineLead = line.lead
+    const between = previous && previousFound ? gapBetween(dom, previousFound.top, line.top) : 0
     if (previous && previousFound) {
-      const between = gapBetween(dom, previousFound.top, line.top)
       previous.height = Math.max(1, (line.top - previousFound.top) / zoom - between)
     }
-    lines.push({ pos: line.pos, height: line.height })
+    const turned = between > 0 ? sheetAt(line.left, line.top) : 0
+    lines.push({ pos: line.pos, height: line.height, ...(turned > 0 ? { turned } : {}) })
   }
 
   const last = lines[lines.length - 1]
@@ -3294,7 +3357,10 @@ function measureLines(view: EditorView, dom: HTMLElement) {
   if (last && !inColumns && !dom.hasAttribute("data-border") && !dom.querySelector(".page-gap, .object-band")) {
     const before = lines.slice(0, -1).reduce((sum, line) => sum + line.height, 0)
     const drawn = dom.getBoundingClientRect().height / zoom - before
-    if (drawn > 0.5 * step && drawn < last.height) {
+    // Nor is it shorter: a picture sits on the text's baseline and its line reaches the text's descent below it, past
+    // the picture's foot (a paragraph of two captioned pictures counted 6 px short, the text after them drawn lower).
+    const below = objects.length > 0 && drawn > last.height
+    if (drawn > 0.5 * step && (drawn < last.height || below)) {
       last.height = drawn
     }
   }
@@ -3479,15 +3545,46 @@ function charRect(text: Text, index: number) {
   return rect
 }
 
+/** The page (from 1) whose sheet is drawn at a point on screen, or 0. */
+function sheetAt(x: number, y: number) {
+  const sheets = document.querySelectorAll(".page-sheet")
+  for (let index = 0; index < sheets.length; index += 1) {
+    const rect = sheets[index]!.getBoundingClientRect()
+    if (x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom) {
+      return index + 1
+    }
+  }
+  return 0
+}
+
 function gapBetween(dom: HTMLElement, top: number, bottom: number) {
   let total = 0
-  dom.querySelectorAll(".page-gap, .column-filler").forEach((gap) => {
+  dom.querySelectorAll<HTMLElement>(".page-gap, .column-filler").forEach((gap) => {
     const rect = gap.getBoundingClientRect()
     if (rect.top >= top - 1 && rect.top < bottom - 1) {
-      total += (gap as HTMLElement).offsetHeight
+      total += gap.offsetHeight + clearance(gap, rect.top) / zoomOf(dom)
     }
   })
   return total
+}
+
+/**
+ * How far a page's gap inside a paragraph was moved down to clear a figure beside the text: the gap's room takes that
+ * (`pushBreak`, `beside`), so the line above does not. Counted in that line, it no longer fitted its page, and the
+ * paragraph went back and forth between two pages on every layout (a manual's page 60).
+ */
+function clearance(gap: HTMLElement, top: number) {
+  const cleared = [...document.querySelectorAll(".object-wrap-room")].some(
+    (room) => Math.abs(room.getBoundingClientRect().bottom - top) < 1,
+  )
+  if (!cleared) {
+    return 0
+  }
+  const clear = gap.style.clear
+  gap.style.clear = "none"
+  const natural = gap.getBoundingClientRect().top
+  gap.style.clear = clear
+  return Math.max(0, top - natural)
 }
 
 /**

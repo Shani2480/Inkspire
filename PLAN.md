@@ -76,8 +76,9 @@ This file is the overview; update it in the same commit as the work.
   figures, floats that do not fit take their paragraph to the next page, keep settings from paragraph styles.
 - ✅ 1.3.4: the manual's pages 1 to 42 on their sheets (list indents from level 0, floats on their own section's
   page, stacked and cleared side floats, page-gap notes and in-line pictures in line heights).
-- ⬜ From the 20 documents (`V1_SCOPE.md`, Known limits): the manual's layout that never settles (a paragraph split
-  beside a figure), frames holding shapes, STYLEREF headers per page, paragraph formatting in text boxes, in-line shapes drawn.
+- ✅ 1.3.5: the manual in Word's 129 pages and settled (a split beside a figure kept, equations measured once drawn,
+  bands below side floats, an index split across pages with its leaders).
+- ⬜ From the 20 documents (`V1_SCOPE.md`, Known limits): the manual's last 20 px of creep, frames holding shapes, STYLEREF headers per page, paragraph formatting in text boxes, in-line shapes drawn.
 - ✅ 1.2.1: tables break across pages as Word's (widow control in cells, no lone header row), hairline borders as
   tall as Word's (1/8 pt borders, Word's exact cell margins), no drift from rounded TOC rows or whole-pixel text
   boxes, right tabs in footers kept on the line.

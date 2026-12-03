@@ -451,6 +451,10 @@ function fieldInstruction(paragraph: Paragraph, kind = "TOC"): string | null {
         opened = true
       } else if (content.kind === "instrText") {
         instruction += content.text
+      } else if (content.kind === "tab") {
+        // A tab between the instruction's runs is part of it: LibreOffice writes an index's \e "<tab>" so, and read
+        // without it the index lost its right-aligned page numbers and leaders.
+        instruction += "\t"
       } else if (content.kind === "fldChar") {
         const trimmed = instruction.trim()
         return new RegExp(`^${kind}\\b`, "i").test(trimmed) ? trimmed : null

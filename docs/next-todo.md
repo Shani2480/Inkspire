@@ -95,7 +95,7 @@ Items built but not yet checked in Word, Chrome or the desktop app are collected
 
 - [x] **20 real documents compared with Word (2026-12-01, v1.3.1):** seven public documents added and their
       differences fixed (`changes.md`). Left, in `V1_SCOPE.md` "Known limits from the 20-document set": the manual's
-      layout that never settles (131 pages for 129 after 1.3.4; a paragraph split beside a figure at page 60), frames holding shapes, STYLEREF headers per page, paragraph spacing and
+      text up to 20 px off its sheets after 1.3.5 (129 pages as Word; small steps near pages 31, 50 and 73), frames holding shapes, STYLEREF headers per page, paragraph spacing and
       numbers in text boxes, in-line `wps` shapes drawn, sub-pixel table borders, and the LibreOffice manual's save
       (a floating picture beside equations, one picture group; 130 pages in Word for 129).
 - [x] **In-app updates (2026-12-01, v1.3.0):** Inkspire updates itself from the GitHub releases, as Cells

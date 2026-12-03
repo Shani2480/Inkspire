@@ -40,7 +40,7 @@ they do in Word, and Word opens Inkspire's saves as they were.
    reports, a thesis, a CV, documents from Google Docs and LibreOffice) is compared page by page with Word. Every
    difference is fixed or listed under known limits. _Met on 2026-12-01: 20 real documents (seven public ones added:
    a government form and two letters, a CV, a Google Docs résumé, a thesis and a LibreOffice manual); all but the manual
-   have Word's page count (it has 132 for Word's 129); what is left is listed under "Known limits" below._
+   have Word's page count (the manual too since 1.3.5); what is left is listed under "Known limits" below._
 3. **Checked where it runs:** the core items of `verify-list.md` (open, type, format, table, picture, save, print)
    are ticked in the desktop app on Linux and Windows and on an Android phone and tablet. _Partly met: the Android tablet (OnePlus Pad), the phone (Pixel) and the Linux desktop app pass (2026-11-20); Windows is open. The Word VM runs
    its programs as SYSTEM, where the app's WebView2 window cannot start: the check needs a signed-in Windows session._
@@ -63,10 +63,9 @@ they do in Word, and Word opens Inkspire's saves as they were.
 ## Known limits from the 20-document set (2026-12-01)
 
 - Running headers made of STYLEREF fields show the text the file stored, not each page's heading (the manual).
-- The manual has 131 pages for Word's 129 (1.3.4); pages 1 to 42 draw on their sheets. Its layout does not settle:
-  a paragraph split beside a figure at a page's foot wraps differently each pass, and the paginator stops after 5
-  passes, so from page 43 the text is drawn off its sheets. Its frames that hold shapes and a caption are drawn as
-  an empty picture.
+- The manual has Word's 129 pages and its layout settles (1.3.5); its text is up to about 20 px lower than planned on
+  some pages (small steps near pages 31, 50 and 73, causes not found yet). Its frames that hold shapes and a caption
+  are drawn as an empty picture.
 - A résumé with a 0 top margin starts 19 px off Word (cause not found yet).
 - Paragraph spacing, line spacing and list numbers inside Word text boxes are not drawn (the app's text box holds
   one run of text; a letter's address box).

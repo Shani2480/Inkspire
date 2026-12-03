@@ -7608,6 +7608,32 @@ li[data-drop-cap="margin"]::first-letter {
   display: block;
 }
 
+/*
+ * Right-aligned page numbers: the row is a flex line, which the line lead's trim (document/line-lead.ts) does not
+ * reach, so its padding would add a line's leading to every row (a manual's index took a page more than Word's). The
+ * hanging indent goes on the label: inherited by the label and the page number, it made their width 0 and the leader
+ * ran under them.
+ */
+.page-editor .document-index:not(.is-inline) .document-index-row {
+  padding-top: 0;
+  padding-bottom: 0;
+  padding-left: 0;
+  text-indent: 0;
+}
+
+.page-editor .document-index:not(.is-inline) .document-index-row[data-level="2"] {
+  padding-left: 0.17in;
+}
+
+.page-editor .document-index:not(.is-inline) .document-index-label {
+  padding-left: 0.17in;
+  text-indent: -0.17in;
+}
+
+.page-editor .document-index-pages {
+  white-space: nowrap;
+}
+
 .page-editor .document-index-row[data-level="2"] {
   padding-left: 0.34in;
 }

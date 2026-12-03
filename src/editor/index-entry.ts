@@ -14,6 +14,7 @@ import {
   type XeEntry,
 } from "@/document/index-field"
 import { readLeader, type TocLeader } from "@/document/toc"
+import { drawRowGaps, rowGapsOf, type RowGap } from "@/editor/pages"
 import { pageLabelAt } from "@/editor/toc"
 import { collectBookmarks } from "@/editor/word-field"
 
@@ -102,6 +103,9 @@ function paintIndex(dom: HTMLElement, node: ProseNode) {
   dom.className = `document-index${options.rightAlign && !options.runIn ? "" : " is-inline"}`
   dom.dataset.leader = options.leader
   dom.style.columnCount = options.columns > 1 ? String(options.columns) : ""
+  // In one column it is laid out row by row, a page's end between its lines (pages.ts, `data-page-rows`), as a table of
+  // contents is: drawn as one block, a manual's six-page index ran past its page's foot and over the next page's header.
+  dom.toggleAttribute("data-page-rows", options.columns <= 1)
   dom.replaceChildren()
   if (entries.length === 0) {
     const empty = document.createElement("p")
@@ -136,9 +140,16 @@ function paintIndex(dom: HTMLElement, node: ProseNode) {
       } else {
         row.append(", ")
       }
+      // The page numbers in one box: a right-aligned row is a flex line, which dropped the space of each ", " left loose
+      // in it ("10,15" where Word prints "10, 15").
+      const list = rightAligned ? document.createElement("span") : row
+      if (rightAligned) {
+        list.className = "document-index-pages"
+        row.append(list)
+      }
       pages.forEach((item, at) => {
         if (at > 0) {
-          row.append(", ")
+          list.append(", ")
         }
         const span = document.createElement("span")
         span.className = "document-index-page"
@@ -152,7 +163,7 @@ function paintIndex(dom: HTMLElement, node: ProseNode) {
           span.style.fontWeight = item.bold ? "bold" : ""
           span.style.fontStyle = item.italic ? "italic" : ""
         }
-        row.append(span)
+        list.append(span)
       })
     })
     dom.append(row)
@@ -228,17 +239,31 @@ export const DocumentIndex = Node.create({
     return indexText(node)
   },
   addNodeView() {
-    return ({ node }) => {
+    return ({ node, decorations }) => {
       const dom = document.createElement("div")
-      paintIndex(dom, node)
+      let current = node
+      let gaps: RowGap[] = rowGapsOf(decorations)
+      const paint = () => {
+        paintIndex(dom, current)
+        drawRowGaps(dom, gaps)
+      }
+      paint()
       return {
         dom,
         ignoreMutation: () => true,
-        update(next) {
+        update(next, nextDecorations) {
           if (next.type.name !== "documentIndex") {
             return false
           }
-          paintIndex(dom, next)
+          const nextGaps = rowGapsOf(nextDecorations)
+          const moved = JSON.stringify(nextGaps) !== JSON.stringify(gaps)
+          gaps = nextGaps
+          if (next !== current) {
+            current = next
+            paint()
+          } else if (moved) {
+            drawRowGaps(dom, gaps)
+          }
           return true
         },
       }

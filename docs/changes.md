@@ -7,6 +7,34 @@ in Word, Chrome or the desktop app.
 
 ## 2026-12-03
 
+### The manual's layout settles: split paragraphs, equations, figures, the index (v1.3.5)
+
+Traced on the LibreOffice manual as in 1.3.4 (each block's planned place against where it was drawn). The manual now
+has Word's 129 pages, its layout settles (eight passes, no retry cap), and the text is at most about 20 px off its
+sheet on any page (it was off by a whole page from 43 on).
+
+- **A paragraph split beside a figure keeps its split** (`placeLines`, `besideFloat`, `PageLine.turned`): a paragraph
+  after a figure at page 60's foot measured 4 narrow lines beside it and was split after 2; its lines on the next page
+  then measured full width, fitted back, and the next pass split it again. A line the last layout drew on the next
+  page now stays there while the text beside it is next to a figure. The page gap's clearance of the figure is no
+  longer counted in the line above it (`clearance` in `gapBetween`): it made that line 29 px tall.
+- **Equations are measured once KaTeX has drawn them** (`awaitEquations`): until KaTeX loads an equation shows its TeX,
+  three times as wide, and the editor's resize afterwards was taken for the layout's own, so the manual's paragraphs
+  with equations stayed measured an equation a line (90 px too tall on page 47; 200 px off from there on).
+- **A full-width band clears the floats beside the text** (`reserveBands`): a Top and Bottom figure under a smaller
+  square one was drawn below the smaller one's room (`clear: both`), 37 px lower than planned, and every page after.
+- **A line of pictures reaches the text's descent** below them (`measureLines`): two captioned pictures in a line were
+  counted 6 px short.
+- **An index goes on row by row** across pages (`data-page-rows` in `index-entry.ts`, as a table of contents), and a
+  heading kept with it needs only its first row: drawn as one 1780 px block it ran past page 127's foot over page 128's
+  header, its heading alone on the page before. **Its `\e` tab is read** (`fieldInstruction` in `docx/toc.ts`):
+  LibreOffice writes it as a `w:tab` between the instruction's runs, and without it the index lost its right-aligned
+  page numbers and dot leaders. Right-aligned rows no longer take the line lead's padding (a page more than Word's)
+  or pass the hanging indent to the label and page (width 0, the leader under them), and keep "10, 15" spaced
+  (`word-index.test.ts`).
+- Checked: the 14 other documents draw every page as in 1.3.4; the manual's pages 126 to 128 hold Word's index lines.
+- Left: a slow creep of up to 20 px (steps near pages 31, 50 and 73), frames holding shapes, STYLEREF headers.
+
 ### The manual's pages in register: lists, figures, page gaps (v1.3.4)
 
 Found on the LibreOffice manual from page 14 on, where the text drew lower and lower on its page sheets (the gap

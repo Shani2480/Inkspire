@@ -9,6 +9,28 @@ export type Release = { version: string; date: string; notes: ReleaseNote[] }
 
 export const RELEASES: Release[] = [
   {
+    version: "1.3.5",
+    date: "2026-12-03",
+    notes: [
+      {
+        title: "Long documents settle on their pages",
+        text: "A paragraph beside a figure at the foot of a page no longer jumps between two pages, so a long document's pages stop moving and its text stays on the sheets.",
+      },
+      {
+        title: "Equations measured once they are drawn",
+        text: "Pages are laid out again once equations have been drawn, so paragraphs with equations no longer take more room than they show.",
+      },
+      {
+        title: "Indexes as Word prints them",
+        text: "An index runs on across pages instead of past the page's foot, keeps its heading with it, and shows its page numbers at the right with dot leaders when the document asks for them.",
+      },
+      {
+        title: "Figures and pictures in the flow",
+        text: "Text after a figure set below a smaller one, and after a line of pictures, starts where Word starts it.",
+      },
+    ],
+  },
+  {
     version: "1.3.4",
     date: "2026-12-03",
     notes: [
