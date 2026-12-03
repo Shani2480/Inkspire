@@ -1,4 +1,5 @@
 import { pageGridCell } from "@/document/page-grid"
+import { showPicture } from "@/lib/metafile"
 import { drawsSectionPaper, gridPageCell, stackedPageCell } from "@/document/page-frames"
 import { pageMetrics, type PageMetrics } from "@/document/page-setup"
 import { useDocumentStore } from "@/document/store"
@@ -1198,14 +1199,26 @@ function pageForPosition(pos: number, breaks: number[]) {
 
 /**
  * A captioned figure's caption under its picture (`caption`), the frame keeping Word's height: returns the picture's
- * own height, or nothing for a picture without one.
+ * own height, or nothing for a picture without one. A caption with no picture height (`captionAt` 0) is the whole
+ * frame, its pictures among its paragraphs (two shapes side by side over their caption), drawn in the picture's place,
+ * in line with the text too: returns 0.
  */
+/** A caption's tabs reach the paragraph's next default tab stop (`data-tab-step`), as Word's do. */
+function sizeCaptionTabs(box: HTMLElement) {
+  box.querySelectorAll<HTMLElement>("p[data-tab-step] [data-tab]").forEach((tab) => {
+    const step = Number(tab.closest<HTMLElement>("p")?.dataset.tabStep) || 48
+    tab.style.width = "0px"
+    const from = tab.offsetLeft
+    tab.style.width = `${step - (from % step)}px`
+  })
+}
+
 function paintCaption(dom: HTMLElement, node: ProseNode, floating: boolean) {
-  const html = floating ? String(node.attrs.caption || "") : ""
   const at = Number(node.attrs.captionAt) || 0
+  const html = floating || at === 0 ? String(node.attrs.caption || "") : ""
   const height = Number(node.attrs.height) || 0
   let box = dom.querySelector<HTMLElement>(":scope > .image-caption")
-  if (!html || at <= 0 || height <= at) {
+  if (!html || at < 0 || height <= at) {
     box?.remove()
     return undefined
   }
@@ -1219,7 +1232,15 @@ function paintCaption(dom: HTMLElement, node: ProseNode, floating: boolean) {
     // Built by the .docx reader from the document's own text, escaped there.
     box.innerHTML = html
     box.dataset.html = html
+    // Its pictures as the picture itself is shown (a metafile drawn as SVG).
+    box.querySelectorAll("img").forEach((image) => {
+      showPicture(image, image.getAttribute("src") || "")
+      image.style.width = image.getAttribute("width") ? `${image.getAttribute("width")}px` : ""
+      image.style.height = image.getAttribute("height") ? `${image.getAttribute("height")}px` : ""
+    })
   }
+  sizeCaptionTabs(box)
+  box.classList.toggle("is-whole-frame", at === 0)
   const width = Number(node.attrs.width) || 0
   box.style.width = width > 0 ? `${width}px` : ""
   box.style.height = `${height - at}px`
@@ -1234,13 +1255,15 @@ export function paintImage(dom: HTMLElement, node: ProseNode) {
     image.draggable = false
     dom.append(image)
   }
-  image.src = String(node.attrs.src || "")
+  showPicture(image, String(node.attrs.src || ""))
   image.alt = String(node.attrs.alt || "")
   // Hovering a picture shows its alt text, as Word does.
   image.title = image.alt
   const width = Number(node.attrs.width)
   const captioned = paintCaption(dom, node, floating)
-  const height = captioned ?? Number(node.attrs.height)
+  // A frame drawn whole by its caption shows no picture of its own; it keeps the frame's room.
+  image.style.visibility = captioned === 0 ? "hidden" : ""
+  const height = captioned || Number(node.attrs.height)
   image.style.width = width > 0 ? `${width}px` : ""
   image.style.height = height > 0 ? `${height}px` : "auto"
   image.style.maxWidth = "none"

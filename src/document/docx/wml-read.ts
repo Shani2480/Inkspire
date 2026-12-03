@@ -1057,6 +1057,8 @@ function drawingContent(node: MarkupNode, raw: RawCursor): RunContent {
 /**
  * A text box holding one picture in line and text beside it (LibreOffice writes a captioned figure so): the text's
  * paragraphs without the picture, and the picture's height. Shown under the picture; the drawing is saved as read.
+ * One holding several pictures (two shapes side by side over their caption), or in line with the text, keeps them in
+ * its paragraphs, with a height of 0: the paragraphs are the whole frame.
  */
 function boxCaption(node: MarkupNode): { paragraphs: Paragraph[]; pictureCy: number } | undefined {
   const shape = descendant(node, "wsp")
@@ -1066,29 +1068,36 @@ function boxCaption(node: MarkupNode): { paragraphs: Paragraph[]; pictureCy: num
   }
   const children = content.children.filter((child) => child.uri === WORD_NS)
   const inlines = children.flatMap((child) => descendants(child, "inline"))
-  if (children.some((child) => child.local !== "p") || inlines.length !== 1 || !descendant(inlines[0]!, "blip")) {
+  if (
+    children.some((child) => child.local !== "p") ||
+    inlines.length === 0 ||
+    inlines.some((inline) => !descendant(inline, "blip"))
+  ) {
     return undefined
   }
+  // In line with the text the frame is drawn whole too: its picture at its own size, not the frame's.
+  const whole = inlines.length > 1 || !descendant(node, "anchor")
   if (children.some((child) => descendant(child, "anchor") || descendant(child, "pict"))) {
     return undefined
   }
-  const pictureCy = readInt(anyAttr(descendant(inlines[0]!, "extent"), "cy"))
-  const paragraphs = children
-    .map((child) => readParagraph(child, []))
-    .map((paragraph) => ({
-      ...paragraph,
-      inlines: paragraph.inlines.map((inline) =>
-        inline.kind === "run"
-          ? { ...inline, content: inline.content.filter((item) => item.kind !== "drawing") }
-          : inline,
-      ),
-    }))
+  const pictureCy = whole ? 0 : (readInt(anyAttr(descendant(inlines[0]!, "extent"), "cy")) ?? 0)
+  const read = children.map((child) => readParagraph(child, []))
+  const paragraphs = whole
+    ? read
+    : read.map((paragraph) => ({
+        ...paragraph,
+        inlines: paragraph.inlines.map((inline) =>
+          inline.kind === "run"
+            ? { ...inline, content: inline.content.filter((item) => item.kind !== "drawing") }
+            : inline,
+        ),
+      }))
   const text = paragraphs.some((paragraph) =>
     paragraph.inlines.some(
       (inline) => inline.kind === "run" && inline.content.some((item) => item.kind === "text" && item.text.trim()),
     ),
   )
-  return pictureCy && text ? { paragraphs, pictureCy } : undefined
+  return (pictureCy || whole) && text ? { paragraphs, pictureCy } : undefined
 }
 
 /**

@@ -64,8 +64,8 @@ they do in Word, and Word opens Inkspire's saves as they were.
 
 - Running headers made of STYLEREF fields show the text the file stored, not each page's heading (the manual).
 - The manual has Word's 129 pages and its layout settles (1.3.5); its text is up to about 20 px lower than planned on
-  some pages (small steps near pages 31, 50 and 73, causes not found yet). Its frames that hold shapes and a caption
-  are drawn as an empty picture.
+  some pages (small steps near pages 31, 50 and 73, causes not found yet). Its EMF shapes and frames of pictures are
+  drawn since 1.4.0.
 - A résumé with a 0 top margin starts 19 px off Word (cause not found yet).
 - Paragraph spacing, line spacing and list numbers inside Word text boxes are not drawn (the app's text box holds
   one run of text; a letter's address box).

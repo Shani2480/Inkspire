@@ -37,6 +37,27 @@ function frame(relId: string) {
   )
 }
 
+/** A frame in line with the text holding two pictures side by side over their caption (a manual's Figure 8). */
+function inlineFrame(relId: string) {
+  const picture = (id: number) =>
+    `<w:drawing><wp:inline><wp:extent cx="952500" cy="952500"/><wp:docPr id="${id}" name="Image${id}"/><a:graphic>` +
+    '<a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr>' +
+    `<pic:cNvPr id="${id}" name="Image${id}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill>` +
+    `<a:blip r:embed="${relId}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm>` +
+    '<a:off x="0" y="0"/><a:ext cx="952500" cy="952500"/></a:xfrm><a:prstGeom prst="rect"/></pic:spPr></pic:pic>' +
+    "</a:graphicData></a:graphic></wp:inline></w:drawing>"
+  return (
+    `<w:p ${NAMESPACES.trim()}><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">` +
+    '<wp:extent cx="2857500" cy="1238250"/><wp:docPr id="40" name="Frame2"/><a:graphic><a:graphicData ' +
+    'uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:cNvSpPr txBox="1"/>' +
+    '<wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="2857500" cy="1238250"/></a:xfrm><a:prstGeom prst="rect"/>' +
+    `</wps:spPr><wps:txbx><w:txbxContent><w:p><w:r>${picture(41)}</w:r><w:r><w:tab/></w:r><w:r>${picture(42)}` +
+    "</w:r></w:p><w:p><w:r><w:t>Figure 2: Two shapes</w:t></w:r></w:p></w:txbxContent></wps:txbx>" +
+    '<wps:bodyPr lIns="0" tIns="0" rIns="0" bIns="0"/></wps:wsp></a:graphicData></a:graphic></wp:inline>' +
+    "</w:drawing></w:r></w:p>"
+  )
+}
+
 const NAMESPACES =
   'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" ' +
   'xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" ' +
@@ -107,6 +128,46 @@ describe("a captioned figure from LibreOffice (a frame of a picture and its capt
     const xml = decodeXml(findPart(pkg, pkg.mainPartName)!.data)
     expect(xml).toContain("<w:txbxContent>")
     expect(xml).toContain("Figure 1: A caption")
+  })
+})
+
+describe("a frame in line with the text holding two pictures and a caption", () => {
+  it("is drawn whole: both pictures and the caption in the frame, no stretched picture of its own", async () => {
+    const pkg = await openPackage(new Uint8Array(readFileSync(PICTURE)), "f13.docx")
+    const part = findPart(pkg, pkg.mainPartName)!
+    const xml = decodeXml(part.data)
+    const relId = /r:embed="([^"]+)"/.exec(xml)![1]!
+    part.data = new TextEncoder().encode(xml.replace("<w:body>", `<w:body>${inlineFrame(relId)}`))
+    const opened = await openDocxBytes(await writePackage(pkg), "frame.docx")
+    const editor = new Editor({
+      extensions: createExtensions().filter((extension) => extension.name !== "spellcheck"),
+      content: opened.view.html,
+    })
+    editors.push(editor)
+    let attrs: Record<string, unknown> | null = null
+    editor.state.doc.descendants((node) => {
+      if (node.type.name === "image" && node.attrs.caption) {
+        attrs = node.attrs
+      }
+    })
+    expect(attrs).not.toBeNull()
+    expect(attrs!.captionAt).toBe(0)
+    const frame = editor.view.dom.querySelector<HTMLElement>(".image-caption.is-whole-frame")!
+    expect(frame.querySelectorAll("img")).toHaveLength(2)
+    expect(frame.textContent).toContain("Figure 2: Two shapes")
+    const own = frame.parentElement!.querySelector<HTMLElement>(":scope > img")!
+    expect(own.style.visibility).toBe("hidden")
+    const saved = await saveDocxBytes({
+      json: editor.getJSON(),
+      chrome: opened.view.chrome,
+      props: opened.view.props,
+      word: opened.word,
+      unchanged: false,
+      fileName: "frame.docx",
+    })
+    const out = decodeXml(findPart(await openPackage(saved.bytes, "frame.docx"), pkg.mainPartName)!.data)
+    expect(out.match(/name="Image4[12]"/g)?.length).toBeGreaterThanOrEqual(2)
+    expect(out).toContain("Figure 2: Two shapes")
   })
 })
 

@@ -7,6 +7,23 @@ in Word, Chrome or the desktop app.
 
 ## 2026-12-03
 
+### EMF and WMF pictures drawn; frames of pictures and captions (v1.4.0)
+
+The LibreOffice manual's 84 EMF pictures (its drawn shapes) showed as empty boxes: browsers do not draw Windows
+metafiles. And its 46 frames in line with the text (a `wps` text box holding pictures and a caption, Figures 8 and 9)
+were drawn as their first picture stretched over the frame, without the caption.
+
+- **Metafiles are drawn as SVG** (`src/lib/metafile.ts`, `showPicture` in `paintImage`): converted by
+  `emf-converter` (Apache-2.0, no dependencies, EMF, EMF+ and WMF), loaded the first time a document has one, one
+  picture at a time, cached per picture data, stretched to the picture's box as Word does. The picture keeps its
+  metafile, which a save writes back as it was. All 84 of the manual's convert (about 40 ms each); pages 15, 16 and 39
+  show them as Word does (`metafile.test.ts`, a hand-made EMF rectangle).
+- **A frame holding several pictures, or in line with the text, is drawn whole** (`boxCaption` in `wml-read.ts`,
+  `captionAt` 0, `paintCaption`): its paragraphs with their pictures, each at its own size, a tab reaching the
+  document's next default stop, in the frame's box; its own picture keeps the room but is not shown. Floating frames
+  of one picture keep 1.3.3's picture-and-caption drawing. Saved as read (`captioned-figure.test.ts`).
+- Checked: the 14 other documents draw every page as in 1.3.5; the manual keeps 129 pages.
+
 ### The manual's layout settles: split paragraphs, equations, figures, the index (v1.3.5)
 
 Traced on the LibreOffice manual as in 1.3.4 (each block's planned place against where it was drawn). The manual now

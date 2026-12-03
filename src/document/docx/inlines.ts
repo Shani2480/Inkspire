@@ -1541,6 +1541,8 @@ function imageHtml(
  * picture in the frame, and the picture's own height, the rest of the frame being the caption's.
  */
 function withCaption(html: string, caption: { paragraphs: Paragraph[]; pictureCy: number }, ctx: Projection) {
+  // The document's default tab stops, in px, for a tab between the frame's pictures (`paintCaption`).
+  const step = ` data-tab-step="${Math.round(((ctx.doc.settings.defaultTabStop ?? 720) / 15) * 100) / 100}"`
   const paragraphs = caption.paragraphs
     .map((paragraph) => {
       const style = paragraph.styleId ? ` data-word-style="${escapeHtml(paragraph.styleId)}"` : ""
@@ -1550,10 +1552,11 @@ function withCaption(html: string, caption: { paragraphs: Paragraph[]; pictureCy
         spacing?.after !== undefined ? `margin-bottom: ${spacing.after / 20}pt` : "",
         ALIGN_OF_JC[paragraph.pPr.jc ?? ""] ? `text-align: ${ALIGN_OF_JC[paragraph.pPr.jc ?? ""]}` : "",
       ].filter(Boolean)
-      return `<p${style}${css.length > 0 ? ` style="${css.join("; ")}"` : ""}>${inlinesHtml(paragraph.inlines, ctx)}</p>`
+      return `<p${style}${css.length > 0 ? ` style="${css.join("; ")}"` : ""}${step}>${inlinesHtml(paragraph.inlines, ctx)}</p>`
     })
     .join("")
-  const at = Math.max(1, Math.round(caption.pictureCy / EMU_PER_PX))
+  // No picture height: the paragraphs hold the frame's pictures and are drawn in its place (`paintCaption`).
+  const at = caption.pictureCy ? Math.max(1, Math.round(caption.pictureCy / EMU_PER_PX)) : 0
   return html.replace(/>$/, ` data-caption="${escapeHtml(paragraphs)}" data-caption-at="${at}">`)
 }
 

@@ -19827,3 +19827,33 @@ html.dark,
   font-weight: 100 900;
   font-style: italic;
 }
+
+/* A frame drawn whole by its paragraphs (`paintCaption`, `captionAt` 0): its pictures in line, a tab to the next stop. */
+.image-caption.is-whole-frame {
+  position: absolute;
+  inset: 0;
+  line-height: normal;
+  /* Word's lines fit the frame; the browser's are a little taller, and clipped they cut the caption's last line. */
+  overflow: visible;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Not trimmed to the text as the body's paragraphs are (document/line-lead.ts): its pictures rose out of the frame. */
+.page-editor .image-caption.is-whole-frame > p {
+  margin: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  text-box-trim: none;
+  white-space: pre-wrap;
+}
+
+.image-caption.is-whole-frame img {
+  display: inline-block;
+  max-width: none;
+  vertical-align: baseline;
+}
+
+.image-caption.is-whole-frame [data-tab] {
+  display: inline-block;
+}

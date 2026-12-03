@@ -9,6 +9,20 @@ export type Release = { version: string; date: string; notes: ReleaseNote[] }
 
 export const RELEASES: Release[] = [
   {
+    version: "1.4.0",
+    date: "2026-12-03",
+    notes: [
+      {
+        title: "EMF and WMF pictures",
+        text: "Pictures saved as Windows metafiles (EMF, WMF), as LibreOffice saves its drawn shapes, now show in documents instead of empty boxes. They are saved back unchanged.",
+      },
+      {
+        title: "Frames of pictures and captions",
+        text: "A frame in the text that holds several pictures and their caption shows them all, each at its own size, with the caption under them.",
+      },
+    ],
+  },
+  {
     version: "1.3.5",
     date: "2026-12-03",
     notes: [
