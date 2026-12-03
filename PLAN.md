@@ -80,7 +80,8 @@ This file is the overview; update it in the same commit as the work.
   bands below side floats, an index split across pages with its leaders).
 - ✅ 1.4.0: EMF and WMF pictures drawn (as SVG, `emf-converter`, saved unchanged); frames of several pictures and a
   caption drawn whole.
-- ⬜ From the 20 documents (`V1_SCOPE.md`, Known limits): the manual's last 20 px of creep, STYLEREF headers per page, paragraph formatting in text boxes, in-line shapes drawn.
+- ✅ 1.4.1: running heads (STYLEREF in headers and footers) show each page's chapter.
+- ⬜ From the 20 documents (`V1_SCOPE.md`, Known limits): the manual's last 20 px of creep, paragraph formatting in text boxes, in-line shapes drawn.
 - ✅ 1.2.1: tables break across pages as Word's (widow control in cells, no lone header row), hairline borders as
   tall as Word's (1/8 pt borders, Word's exact cell margins), no drift from rounded TOC rows or whole-pixel text
   boxes, right tabs in footers kept on the line.

@@ -7,6 +7,24 @@ in Word, Chrome or the desktop app.
 
 ## 2026-12-03
 
+### Running heads per page: STYLEREF in headers and footers (v1.4.1)
+
+The LibreOffice manual's headers are STYLEREF fields (`STYLEREF 1`, `STYLEREF 3`): Word shows the chapter and section
+each page is in. Inkspire showed the result the file was saved with ("12 Indexes", the last chapter) on every page.
+
+- **Each page's own text** (`src/editor/style-ref.ts`): a header or footer field marked `data-style-ref` when read
+  (`atomHtml`, the `styleRef` attribute of `wordInline`) shows, on each page, the page's first paragraph in that
+  style (its last with `\l`), else the last one above the page, else the first below, as Word finds it. Worked out
+  from the page breaks in `page-canvas.tsx`, once per change of text or breaks, and drawn in each page's copy
+  (`chromeOnPage`) and in the open header.
+- **The style it names** (`inStyle`, also the body's STYLEREF): by the editor's style or Word's (`wordStyle`, the
+  w:styleId read from the file, and its name), names and ids alike ("heading 1" = "Heading1"), a number for a heading
+  level. Index entries (XE) are left out of the text, as Word hides them ("Element <>").
+- **A header's text that overruns its right tab runs on past the margin** (`layoutBlock`, `data-tab-overrun`), as
+  Word draws the manual's heads, two titles long: wrapped, it took a second line and cost the manual a page (130).
+- Checked: the manual's pages 9–16 show Word's heads, still 129 pages with the same positions; the 14 other
+  documents draw every page as in 1.4.0 (`style-ref.test.ts`).
+
 ### EMF and WMF pictures drawn; frames of pictures and captions (v1.4.0)
 
 The LibreOffice manual's 84 EMF pictures (its drawn shapes) showed as empty boxes: browsers do not draw Windows

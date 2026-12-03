@@ -1609,6 +1609,12 @@ button.line-menu-row:focus-visible {
   margin-bottom: 0;
 }
 
+/* Text after a header's last right tab that does not fit runs on past the margin, as Word draws it (`layoutBlock`). */
+.chrome-box [data-tab-overrun],
+.chrome-box [data-tab-overrun] * {
+  text-wrap-mode: nowrap !important;
+}
+
 /* The paragraph after a picture its text wraps around, where the picture leaves no room beside it: its line starts
    below the picture (`wrapPush`, chrome-editors.tsx). */
 .chrome-box .chrome-editor > .object-frame[data-wrapping] + :is(p, h1, h2, h3) {

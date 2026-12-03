@@ -11,7 +11,7 @@ import { useDocumentStore } from "@/document/store"
 import { previewContext, useMailMerge } from "@/document/mail-merge"
 import { isMergeField } from "@/document/field-instructions"
 import { useUserSettings } from "@/document/user-settings"
-import { styleName } from "@/editor/style-inspect"
+import { inStyle, shownText } from "@/editor/style-ref"
 import { countWords } from "@/editor/word-count"
 
 export { formatSequence, isAppField, parseInstruction, wordBookmarkName } from "@/document/field-instructions"
@@ -278,22 +278,17 @@ export function fieldInfo(editor: Editor, doc: ProseNode): FieldInfo {
       return { number, pages: last - first + 1 }
     },
     styleText: (style, pos) => {
-      const wanted = style.toLowerCase()
       let before: string | null = null
       let after: string | null = null
       doc.descendants((node, at) => {
         if (!node.isTextblock) {
           return true
         }
-        const id =
-          node.type.name === "heading"
-            ? `heading-${Number(node.attrs.level) || 1}`
-            : String(node.attrs.namedStyle || "normal")
-        if (styleName(id).toLowerCase() === wanted || id.toLowerCase() === wanted) {
+        if (inStyle(node, style)) {
           if (at < pos) {
-            before = node.textContent
+            before = shownText(node)
           } else if (after === null) {
-            after = node.textContent
+            after = shownText(node)
           }
         }
         return false

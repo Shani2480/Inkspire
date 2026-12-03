@@ -1,4 +1,5 @@
 import { isPhone } from "@/lib/device"
+import { chromeStyleRefs, pageStyleRefsCached } from "@/editor/style-ref"
 import { placeCaretFromTap } from "@/editor/tap-caret"
 import { useEditingOptions } from "@/document/editing-options"
 import { formattingMarkClasses } from "@/editor/formatting-marks"
@@ -40,7 +41,7 @@ import { bindLineSelect } from "@/editor/line-select"
 import { finishPageGrid, preparePageMeasure } from "@/editor/page-grid"
 import { TextSelection } from "@tiptap/pm/state"
 import { EditorContent, useEditorState } from "@tiptap/react"
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react"
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react"
 
 function cssString(value: string) {
   return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`
@@ -129,6 +130,31 @@ export function PageCanvas() {
       selector: ({ editor: current }) => current?.storage.pagination?.pageCount ?? 1,
     }) ?? 1
   const pageCount = web ? 1 : countedPages
+  // The STYLEREF fields the headers and footers hold, and what each shows on each page (a manual's running heads).
+  const styleRefKeys = chromeStyleRefs([
+    headerHtml,
+    footerHtml,
+    firstHeaderHtml,
+    firstFooterHtml,
+    evenHeaderHtml,
+    evenFooterHtml,
+    ...sections.flatMap((item) => Object.values(item.parts)),
+  ]).join("\u0001")
+  const styleRefText =
+    useEditorState({
+      editor,
+      selector: ({ editor: current }) => {
+        if (!current || web || !styleRefKeys) {
+          return ""
+        }
+        const breaks = (current.storage.pagination?.breaks as number[] | undefined) ?? []
+        return pageStyleRefsCached(current.state.doc, breaks, pageCount, styleRefKeys)
+      },
+    }) ?? ""
+  const pageStyleRefList = useMemo(
+    () => (styleRefText ? (JSON.parse(styleRefText) as Record<string, string>[]) : []),
+    [styleRefText],
+  )
   // The floating toolbars follow the text being edited: the header or footer while one is open, else the body.
   const formatted = editingChrome ? activeChrome : editor
   const pageRef = useRef<HTMLElement>(null)
@@ -591,6 +617,7 @@ export function PageCanvas() {
                   focus
                   section={section?.key}
                   marginTop={section?.marginTop}
+                  styleRefs={pageStyleRefList[index]}
                 />
                 <ChromeBox
                   kind="footer"
@@ -602,6 +629,7 @@ export function PageCanvas() {
                   focus
                   section={section?.key}
                   marginTop={section?.marginTop}
+                  styleRefs={pageStyleRefList[index]}
                 />
                 {/* A page number written into the header or footer is the page's number; this one is for when there is none. */}
                 <div

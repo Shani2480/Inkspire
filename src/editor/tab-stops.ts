@@ -319,7 +319,7 @@ export function layoutTabsIn(container: HTMLElement) {
   }
   const separator = decimalSeparator(readLocale())
   for (const block of container.querySelectorAll<HTMLElement>(":is(p, h1, h2, h3, h4, h5, h6):has(.doc-tab)")) {
-    layoutBlock(block, container, parseTabStops(block.dataset.tabStops), separator)
+    layoutBlock(block, container, parseTabStops(block.dataset.tabStops), separator, true)
   }
 }
 
@@ -371,8 +371,13 @@ function blockHasTab(node: ProseNode) {
   return found
 }
 
-function layoutBlock(block: HTMLElement, editor: HTMLElement, stops: TabStop[], separator: string) {
+/**
+ * `overrun`: a header's or footer's text after its last right or centre tab runs on past the margin when it does not
+ * fit, as Word draws it, rather than taking a line of its own (a manual's running heads, two chapter titles long).
+ */
+function layoutBlock(block: HTMLElement, editor: HTMLElement, stops: TabStop[], separator: string, overrun = false) {
   const tabs = [...block.querySelectorAll<HTMLElement>(".doc-tab")]
+  let overruns = false
   const limit = editor.clientWidth
   // In multi-page view each block is placed on its page (page-grid.ts) with its edge at the page's text margin, so
   // tabs measure from the block; otherwise from the editor, which is the text margin.
@@ -386,7 +391,9 @@ function layoutBlock(block: HTMLElement, editor: HTMLElement, stops: TabStop[], 
     if (stop.align !== "left") {
       // A right, centre or decimal stop past the text's edge (a footer's 9026 twips on a 9000-twip line): Word ends
       // the text at the edge; a wider tab would send it to a line of its own.
-      width = Math.max(0, Math.min(width, roomTo(block, tab) - run.width - 0.5))
+      const room = roomTo(block, tab)
+      width = Math.max(0, Math.min(width, room - run.width - 0.5))
+      overruns = overrun && index === tabs.length - 1 && run.width > room
     }
     const next = `${width}px`
     if (tab.style.width !== next) {
@@ -398,6 +405,11 @@ function layoutBlock(block: HTMLElement, editor: HTMLElement, stops: TabStop[], 
     } else if (tab.dataset.leader) {
       delete tab.dataset.leader
     }
+  }
+  if (overruns) {
+    block.dataset.tabOverrun = ""
+  } else if (block.dataset.tabOverrun !== undefined) {
+    delete block.dataset.tabOverrun
   }
 }
 

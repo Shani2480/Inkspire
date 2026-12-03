@@ -1,4 +1,5 @@
 import { excelObjectRelId, excelObjectXml, sheetWorkbook, sheetSizePx } from "@/document/docx/sheet-object"
+import { styleRefKey, styleRefOf } from "@/editor/style-ref"
 import { frameOfPreset, presetOfFrame } from "@/editor/picture-shape"
 import { dateFieldResult } from "@/document/field-date"
 import { isAppField, isMergeField, wordBookmarkName } from "@/document/field-instructions"
@@ -1173,7 +1174,33 @@ function atomHtml(role: string, payload: unknown, text: string, extra: Record<st
   if (page) {
     attrs.push(`data-page-field="${page}"`)
   }
+  const ref = role === "field" ? styleRefOf(fieldInstructionOf(payload)) : null
+  if (ref) {
+    attrs.push(`data-style-ref="${escapeHtml(styleRefKey(ref))}"`)
+  }
   return `<${tag} ${attrs.join(" ")}>${escapeHtml(text)}</${tag}>`
+}
+
+/** A field's instruction from its payload: a simple field's, or a complex field's instruction runs joined. */
+export function fieldInstructionOf(payload: unknown) {
+  let instr = ""
+  const visit = (value: unknown) => {
+    if (Array.isArray(value)) {
+      value.forEach(visit)
+    } else if (value && typeof value === "object") {
+      const item = value as { kind?: string; instr?: string; text?: string; content?: unknown; inlines?: unknown }
+      if (item.kind === "simpleField" && typeof item.instr === "string") {
+        instr += item.instr
+        return
+      }
+      if (item.kind === "instrText" && typeof item.text === "string") {
+        instr += item.text
+      }
+      visit(item.content)
+    }
+  }
+  visit(payload)
+  return instr
 }
 
 /** `page` or `pages` for a PAGE or NUMPAGES field (simple or complex), else nothing. */

@@ -62,7 +62,8 @@ they do in Word, and Word opens Inkspire's saves as they were.
 
 ## Known limits from the 20-document set (2026-12-01)
 
-- Running headers made of STYLEREF fields show the text the file stored, not each page's heading (the manual).
+- Running headers (STYLEREF) follow each page since 1.4.1; their switches for a heading's number (`\n`, `\r`, `\w`)
+  still show its text.
 - The manual has Word's 129 pages and its layout settles (1.3.5); its text is up to about 20 px lower than planned on
   some pages (small steps near pages 31, 50 and 73, causes not found yet). Its EMF shapes and frames of pictures are
   drawn since 1.4.0.

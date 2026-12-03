@@ -7,6 +7,9 @@ until a check fails. Collected on 2026-10-24 from the "not checked / not verifie
 
 ## Needs Microsoft Word (open the saved .docx in Word)
 
+- [ ] **1.4.1 running heads (2026-12-03)** — in the desktop app the LibreOffice manual's headers name each page's
+      chapter (page 10: "Basic Parts of a Custom Shape …First Look at Element <>"); save it, open it in Word: Word
+      shows the same heads.
 - [ ] **1.4.0 EMF pictures and frames (2026-12-03)** — open the LibreOffice manual in the desktop app (Linux and
       Windows): its shapes (pages 15, 39) draw as in Word; save it and open the save in Word: the same pictures and
       Figures 8 and 9 as the original.

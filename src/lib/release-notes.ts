@@ -9,6 +9,16 @@ export type Release = { version: string; date: string; notes: ReleaseNote[] }
 
 export const RELEASES: Release[] = [
   {
+    version: "1.4.1",
+    date: "2026-12-03",
+    notes: [
+      {
+        title: "Running heads on every page",
+        text: "A header that names the chapter (a STYLEREF field) now shows the chapter each page is in, as Word does, instead of the same title on every page.",
+      },
+    ],
+  },
+  {
     version: "1.4.0",
     date: "2026-12-03",
     notes: [

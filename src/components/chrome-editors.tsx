@@ -150,6 +150,7 @@ export function ChromeBox({
   focus,
   section = "",
   marginTop,
+  styleRefs,
 }: {
   part: ChromePart
   kind: "header" | "footer"
@@ -164,6 +165,8 @@ export function ChromeBox({
   section?: string
   /** That section's top margin in mm, when it is not the document's. */
   marginTop?: number
+  /** What the STYLEREF fields in it show on this page, by `data-style-ref` (`style-ref.ts`). */
+  styleRefs?: Record<string, string>
 }) {
   const { editor, snapshot } = part
   const activate = useActiveChromeEditor((state) => state.activate)
@@ -213,13 +216,20 @@ export function ChromeBox({
           slot.textContent = text
         }
       })
+      box.current?.querySelectorAll<HTMLElement>("[data-style-ref]").forEach((field) => {
+        const text = styleRefs?.[field.dataset.styleRef ?? ""]
+        const slot = field.querySelector<HTMLElement>(":scope > .field-value") ?? field
+        if (text !== undefined && slot.textContent !== text) {
+          slot.textContent = text
+        }
+      })
     }
     show()
     editor.on("transaction", show)
     return () => {
       editor.off("transaction", show)
     }
-  }, [editor, live, page, pages])
+  }, [editor, live, page, pages, styleRefs])
 
   // How far the box reaches into the page: a header taller than the top margin pushes the body down (Word), and a
   // footer taller than the bottom margin pushes it up. Floating pictures in it are out of the flow and push nothing.
@@ -279,7 +289,7 @@ export function ChromeBox({
 
   // The copy's tabs, set on the page (its editor is off the page, where they cannot be measured).
   const copy = useRef<HTMLDivElement>(null)
-  const drawn = live && editor ? "" : chromeOnPage(snapshot, page, pages)
+  const drawn = live && editor ? "" : chromeOnPage(snapshot, page, pages, styleRefs)
   useLayoutEffect(() => {
     if (copy.current && drawn.includes("doc-tab")) {
       layoutTabsIn(copy.current)

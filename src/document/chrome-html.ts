@@ -59,13 +59,33 @@ export function chromeWithoutPageFields(html: string) {
 }
 
 /** Each page number and page count field in `html` showing the number of the page it is drawn on. */
-export function chromeOnPage(html: string, page: number | string, pages: number) {
+export function chromeOnPage(
+  html: string,
+  page: number | string,
+  pages: number,
+  styleRefs: Record<string, string> = {},
+) {
   const number = (_match: string, open: string, kind: string, close: string) =>
     `${open}${kind === "pages" ? pages : page}${close}`
+  // A STYLEREF field shows the page's paragraph in its style (`style-ref.ts`), when the page's text is known.
+  const styled = (match: string, open: string, key: string, close: string) => {
+    const text = styleRefs[unescapeAttribute(key)]
+    return text === undefined ? match : `${open}${escapeText(text)}${close}`
+  }
   // As the editor draws a field (its result in a .field-value span), then as it is saved (the number alone).
   return html
     .replace(/(<span\b[^>]*data-page-field="(page|pages)"[^>]*><span class="field-value">)[^<]*(<\/span>)/g, number)
     .replace(/(<span\b[^>]*data-page-field="(page|pages)"[^>]*>)[^<]*(<\/span>)/g, number)
+    .replace(/(<span\b[^>]*data-style-ref="([^"]*)"[^>]*><span class="field-value">)[^<]*(<\/span>)/g, styled)
+    .replace(/(<span\b[^>]*data-style-ref="([^"]*)"[^>]*>)[^<]*(<\/span>)/g, styled)
+}
+
+function unescapeAttribute(value: string) {
+  return value
+    .replace(/&quot;/g, '"')
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&")
 }
 
 /** A page number or page count field as the editor holds one, kept as Word's PAGE or NUMPAGES; in a paragraph when `align` is given. */

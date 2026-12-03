@@ -45,6 +45,13 @@ export const WordInline = Node.create({
         renderHTML: (attributes: { pageField?: string }) =>
           attributes.pageField ? { "data-page-field": attributes.pageField } : {},
       },
+      /** A STYLEREF field (`style-ref.ts`): a header or footer shows the text of the page's paragraph in that style. */
+      styleRef: {
+        default: "",
+        parseHTML: (element: HTMLElement) => element.getAttribute("data-style-ref") ?? "",
+        renderHTML: (attributes: { styleRef?: string }) =>
+          attributes.styleRef ? { "data-style-ref": attributes.styleRef } : {},
+      },
       /** Word's horizontal line (a VML o:hr rectangle): its size and colour as JSON (`HorizontalRule`). */
       rule: {
         default: "",
@@ -93,6 +100,11 @@ export const WordInline = Node.create({
           dom.setAttribute("data-page-field", String(current.attrs.pageField))
         } else {
           dom.removeAttribute("data-page-field")
+        }
+        if (current.attrs.styleRef) {
+          dom.setAttribute("data-style-ref", String(current.attrs.styleRef))
+        } else {
+          dom.removeAttribute("data-style-ref")
         }
         paintRule(dom, String(current.attrs.rule ?? ""))
         if (role === "field") {
