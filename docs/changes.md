@@ -7,6 +7,18 @@ in Word, Chrome or the desktop app.
 
 ## 2026-12-04
 
+### An empty header takes its line (v1.4.3)
+
+The Google Docs résumé (0 top margin, header 0 from the edge) started 19 px higher than in Word. Its header is one
+empty paragraph (10 pt Helvetica Neue, 1.15 lines): Word lays the page out under that line; Inkspire dropped the
+header as empty when reading it and gave an empty header no room.
+
+- **Kept when read** (`storyHtml`): a header or footer of empty paragraphs keeps them instead of being read as none.
+  Its editor is built (`inUse` in `page-canvas.tsx`) and its lines measured; a page with no header part (a cover page's
+  section) still gives it no room (`chrome-editors.tsx`).
+- Checked: the résumé starts where Word's does; the 13 other documents draw as in 1.4.2 (1 px of rounding on the
+  thesis); `empty-header.test.ts`.
+
 ### Shapes in line with a paragraph's text drawn (v1.4.2)
 
 A thesis template's grey placeholder boxes (a `wps` rectangle In Line with Text, before "Figure 1. Figure Title." in

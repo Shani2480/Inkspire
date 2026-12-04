@@ -9,6 +9,16 @@ export type Release = { version: string; date: string; notes: ReleaseNote[] }
 
 export const RELEASES: Release[] = [
   {
+    version: "1.4.3",
+    date: "2026-12-04",
+    notes: [
+      {
+        title: "Empty headers take their line",
+        text: "A header with nothing in it but an empty line now takes that line's room, as in Word. A page with a very small top margin starts its text below it, where Word does.",
+      },
+    ],
+  },
+  {
     version: "1.4.2",
     date: "2026-12-04",
     notes: [

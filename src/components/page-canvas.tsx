@@ -15,7 +15,7 @@ import { pageGridCell, pageGridColumns, pageGridRows } from "@/document/page-gri
 import { paintDesignVars } from "@/document/design-format"
 import { showDocumentDesign } from "@/document/docx/session"
 import { ChromeBox, NO_PART, SectionParts, useChromePart, type ChromePart } from "@/components/chrome-editors"
-import { chromeHasContent, chromeHasPageField } from "@/document/chrome-html"
+import { chromeHasPageField } from "@/document/chrome-html"
 import { useActiveChromeEditor } from "@/document/chrome-editing"
 import { chromeText } from "@/document/chrome-html"
 import { useChromeExtent } from "@/document/chrome-extent"
@@ -88,7 +88,8 @@ export function PageCanvas() {
   const setEvenHeader = useDocumentStore((state) => state.setEvenHeader)
   const setEvenFooter = useDocumentStore((state) => state.setEvenFooter)
   const setDifferentFirstPage = useDocumentStore((state) => state.setDifferentFirstPage)
-  const inUse = (html: string) => editingChrome || chromeHasContent(html)
+  // A part of empty paragraphs is in use too: its lines take room on the page (chrome-editors.tsx).
+  const inUse = (html: string) => editingChrome || html.trim() !== ""
   const headerPart = useChromePart(headerHtml, setHeader, "Header", inUse(headerHtml))
   const footerPart = useChromePart(footerHtml, setFooter, "Footer", inUse(footerHtml))
   const firstHeaderPart = useChromePart(firstHeaderHtml, setFirstHeader, "First page header", inUse(firstHeaderHtml))

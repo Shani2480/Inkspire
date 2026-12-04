@@ -2412,7 +2412,9 @@ function storyHtml(doc: WordDocument, story: HeaderFooterRef | undefined) {
     return ""
   }
   const html = blocksToHtml(story.blocks, projectionFor(storyDocument(doc, story)))
-  return chromeHasContent(html) ? html : ""
+  // A part of empty paragraphs is kept: it shows nothing, but it takes its lines, as in Word (a résumé with a 0 top
+  // margin starts below its header's one empty line).
+  return chromeHasContent(html) || /<p\b/.test(html) ? html : ""
 }
 
 /** The blocks and pictures of a header or footer part from its HTML, built like the body's from the editor's JSON. */

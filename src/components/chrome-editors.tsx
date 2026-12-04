@@ -234,7 +234,7 @@ export function ChromeBox({
   // How far the box reaches into the page: a header taller than the top margin pushes the body down (Word), and a
   // footer taller than the bottom margin pushes it up. Floating pictures in it are out of the flow and push nothing.
   const id = useId()
-  const filled = chromeHasContent(html)
+  const present = html.trim() !== ""
   // Word measures "relative to margin" from where the body starts: below the header when it reaches past the top
   // margin (a letterhead's footer picture sat a header's line lower in Word).
   const headerReach = useChromeExtent((state) => (section ? (state.sections[section]?.header ?? 0) : state.header))
@@ -257,8 +257,9 @@ export function ChromeBox({
         const push = inner ? `${wrapPush(inner)}px` : "0px"
         const top = element.offsetTop
         const sheet = element.offsetParent as HTMLElement | null
-        // An empty header or footer takes no room, as on a cover page whose section has none (Word).
-        const empty = !sheet || useViewStore.getState().layoutMode === "web" || (!live && !filled)
+        // A page with no header or footer gives it no room, as on a cover page whose section has none (Word). One
+        // that is there takes its lines, even its one empty paragraph: a résumé with a 0 top margin starts below it.
+        const empty = !sheet || useViewStore.getState().layoutMode === "web" || (!live && !present)
         const reach = empty ? null : kind === "header" ? top + element.offsetHeight : sheet.offsetHeight - top
         return () => {
           const offset = `${Math.round(margin - top)}px`
@@ -280,7 +281,7 @@ export function ChromeBox({
       forgetChrome(element)
       reportChromeReach(id, kind, null, section)
     }
-  }, [id, kind, live, filled, editor, pageSetup.marginTop, marginTop, section])
+  }, [id, kind, live, present, editor, pageSetup.marginTop, marginTop, section])
   // A new header reach moves the margin pictures are placed from: measured again, the box's reach kept meanwhile (a
   // dependency above would drop it first, and the header's own reach then went back and forth).
   useEffect(() => {
