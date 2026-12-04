@@ -7,6 +7,8 @@ until a check fails. Collected on 2026-10-24 from the "not checked / not verifie
 
 ## Needs Microsoft Word (open the saved .docx in Word)
 
+- [ ] **1.4.2 shapes in a line (2026-12-04)** — the thesis in the desktop app: grey boxes over "Figure 1. Figure
+      Title." (page 22) and "Figure 2" (page 27); save it, open it in Word: the boxes are still there, in line.
 - [ ] **1.4.1 running heads (2026-12-03)** — in the desktop app the LibreOffice manual's headers name each page's
       chapter (page 10: "Basic Parts of a Custom Shape …First Look at Element <>"); save it, open it in Word: Word
       shows the same heads.

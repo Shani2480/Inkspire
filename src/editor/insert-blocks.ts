@@ -348,6 +348,30 @@ function styleShapeText(holder: HTMLElement, node: ProseNode) {
   holder.style.transform = look.transform ?? ""
 }
 
+/**
+ * A shape's drawing as SVG markup, filled and outlined as its attributes say: the picture of a shape kept among a
+ * line's words (`linePicture`), which shows the shape rather than being opened as one. Null without a DOM.
+ */
+export function shapePictureSvg(attrs: Record<string, unknown>, width: number, height: number) {
+  if (typeof document === "undefined") {
+    return null
+  }
+  const variant = String(attrs.variant || "rect")
+  const points = String(attrs.points || "") || geometryPoints(attrs, width, height)
+  const body = points ? pointsMarkup(variant, points) : shapeSvg(variant)
+  const box = points ? `0 0 ${POINTS_BOX} ${POINTS_BOX}` : shapeViewBox(variant)
+  const holder = document.createElement("div")
+  holder.innerHTML =
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}" preserveAspectRatio="none" width="${width}" ` +
+    `height="${height}">${body}</svg>`
+  const svg = holder.querySelector("svg")
+  if (!svg) {
+    return null
+  }
+  paintShapeSvg(svg, attrs, { width, height })
+  return svg.outerHTML
+}
+
 function paintFigure(dom: HTMLElement, node: ProseNode) {
   const kind = String(node.attrs.kind || "shape")
   const variant = String(node.attrs.variant || "rect")

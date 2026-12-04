@@ -70,8 +70,9 @@ they do in Word, and Word opens Inkspire's saves as they were.
 - A résumé with a 0 top margin starts 19 px off Word (cause not found yet).
 - Paragraph spacing, line spacing and list numbers inside Word text boxes are not drawn (the app's text box holds
   one run of text; a letter's address box).
-- Shapes in line with text (`wp:inline` with a `wps:wsp`) are kept and saved but not drawn (the thesis's grey
-  placeholder boxes on its List of Figures and figure pages).
+- Shapes in line with text are drawn since 1.4.2, as pictures in their line (moved and sized as pictures, not
+  edited as shapes); one holding text shows its text only. The thesis's List of Figures is rebuilt by the app, without
+  the boxes Word's stored result has.
 - Fonts that are not installed use metric stand-ins (Verdana in DejaVu Sans, Calibri Light in Carlito): titles can
   wrap a word differently.
 - Table borders thinner than a pixel are drawn a pixel wide: about 0.7 px a bordered box, so a page full of boxes

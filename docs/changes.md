@@ -5,6 +5,20 @@ wrong or missing, what changed, where (files, tests), how it was checked, and wh
 story of each feature stays in `next-todo.md` under its section; `verify-list.md` holds what still needs a check
 in Word, Chrome or the desktop app.
 
+## 2026-12-04
+
+### Shapes in line with a paragraph's text drawn (v1.4.2)
+
+A thesis template's grey placeholder boxes (a `wps` rectangle In Line with Text, before "Figure 1. Figure Title." in
+the same paragraph) were kept and saved but not drawn: its pages 22 and 27 lacked the 106 px boxes.
+
+- **Drawn in the line** (`shapePictureHtml`): a shape in a paragraph with text is now a picture among the line's
+  words (`linePicture`), as an in-line picture is, saved as the drawing it was read from. Its picture is the shape as
+  Word draws it (`shapePictureSvg`, the editor's `paintShapeSvg`: fill, outline, the preset filling its box), not the
+  gallery's icon. A shape holding text in a line still shows its text, as before. In-line text boxes are unchanged.
+- Checked: the thesis's pages 22 and 27 show the boxes where Word does, still 28 pages; the saved file keeps all five
+  shapes (`line-shape.test.ts`); the 13 other documents draw every page as in 1.4.1.
+
 ## 2026-12-03
 
 ### Running heads per page: STYLEREF in headers and footers (v1.4.1)

@@ -49,7 +49,7 @@ import {
   type DiagramShape,
 } from "@/document/docx/smartart-write"
 import { readItems, writeItems } from "@/editor/smartart-model"
-import { pointsMarkup, shapeMarkup } from "@/editor/insert-blocks"
+import { pointsMarkup, shapeMarkup, shapePictureSvg } from "@/editor/insert-blocks"
 import { geometryPoints } from "@/editor/shape-adjust"
 import { hasPictureFormat } from "@/editor/picture-format"
 import { fontOf, fontStack, runOffTokens, themeFontsOf, type ThemeFonts } from "@/document/docx/word-styles"
@@ -921,13 +921,12 @@ function shapePictureHtml(run: Run, ctx: Projection) {
     return null
   }
   // A floating shape opens as a block before its paragraph and goes back to its place among the text on saving; one
-  // in line with text would split the paragraph.
-  if (ctx.textParagraph && !drawing.layout) {
-    return null
-  }
+  // in line with text is drawn there as a picture of the shape (`linePicture`, a thesis's grey placeholder boxes
+  // over their figure titles) and saved as the drawing it was read from.
   const theme = ctx.doc.preserved?.parts.find((item) => item.name.toLowerCase() === "/word/theme/theme1.xml")
   const shape = readWordShape(drawing.xml, theme ? decodeXml(theme.data) : null)
-  if (!shape) {
+  // A picture of a shape cannot show its words: a shape holding text in a line keeps showing its text.
+  if (!shape || (ctx.textParagraph && !drawing.layout && shape.text.trim())) {
     return null
   }
   const width = Math.max(1, Math.round((drawing.cx ?? 0) / EMU_PER_PX))
@@ -969,9 +968,12 @@ function shapePictureHtml(run: Run, ctx: Projection) {
     shown: [width, height],
   }
   const outline = shape.points || geometryPoints(figure.attrs, width, height)
+  // In line with text it stays a picture, so the picture is the shape as Word draws it; a block opens as the shape.
+  const drawn = ctx.textParagraph && !drawing.layout ? shapePictureSvg(figure.attrs, width, height) : null
   const svg =
+    drawn ??
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${outline ? "0 0 100 100" : "0 0 80 56"}" width="${width}" height="${height}" ` +
-    `preserveAspectRatio="none">${outline ? pointsMarkup(shape.variant, outline) : shapeMarkup(shape.variant)}</svg>`
+      `preserveAspectRatio="none">${outline ? pointsMarkup(shape.variant, outline) : shapeMarkup(shape.variant)}</svg>`
   const picture: MediaPart = {
     relId: "",
     type: "",

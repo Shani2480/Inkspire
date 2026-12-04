@@ -9,6 +9,16 @@ export type Release = { version: string; date: string; notes: ReleaseNote[] }
 
 export const RELEASES: Release[] = [
   {
+    version: "1.4.2",
+    date: "2026-12-04",
+    notes: [
+      {
+        title: "Shapes in a line of text",
+        text: "A shape set In Line with Text in a paragraph with words, such as a placeholder box over a figure title, now shows in its line with its own fill and outline. It is saved back as the same Word shape.",
+      },
+    ],
+  },
+  {
     version: "1.4.1",
     date: "2026-12-03",
     notes: [
