@@ -1,7 +1,7 @@
 import { sheetSizePx } from "@/document/docx/sheet-object"
 import { parseGrid, shownCells } from "@/editor/sheet-grid"
-import { floatingAttributes } from "@/editor/objects"
-import { textBoxChains } from "@/editor/text-box-link"
+import { floatingAttributes, withTextBoxParagraphs } from "@/editor/objects"
+import { chainText, textBoxChains } from "@/editor/text-box-link"
 import { textBoxMark } from "@/document/docx/word-text-box"
 import type { Editor, JSONContent } from "@tiptap/core"
 import { DOMParser as ProseDOMParser, Fragment, type Node as ProseNode, type Schema } from "@tiptap/pm/model"
@@ -346,10 +346,12 @@ function layoutOf(node: ProseNode, schema: Schema, into: string) {
 export function chainsAsWord(doc: ProseNode) {
   const saved = new Map<number, ProseNode>()
   for (const boxes of textBoxChains(doc).values()) {
-    const text = boxes.reduce((all, box) => all.append(box.node.content), Fragment.empty)
+    // A paragraph split between boxes is one again, as Word keeps it.
+    const text = chainText(boxes)
+    const empty = Fragment.from(doc.type.schema.nodes.paragraph!.create())
     boxes.forEach((box, index) => {
-      const attrs = { ...box.node.attrs, linkSeq: index }
-      saved.set(box.pos, box.node.type.create(attrs, index === 0 ? text : Fragment.empty, box.node.marks))
+      const attrs = { ...box.node.attrs, linkSeq: index, continues: 0 }
+      saved.set(box.pos, box.node.type.create(attrs, index === 0 ? text : empty, box.node.marks))
     })
   }
   return saved
@@ -473,7 +475,7 @@ function smartArtShapes(dom: HTMLElement) {
 
 /** The object a picture carries; a Word text box's text comes as HTML, read as the editor reads pasted text. */
 function objectOf(schema: Schema, json: SavedObject) {
-  const object = schema.nodeFromJSON(json)
+  const object = schema.nodeFromJSON(withTextBoxParagraphs(json))
   if (json.html === undefined || typeof document === "undefined") {
     return object
   }

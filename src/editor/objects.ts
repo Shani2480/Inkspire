@@ -521,10 +521,54 @@ export function paintTextBoxBody(body: HTMLElement, node: ProseNode) {
   })
 }
 
+/** What a text box holds: paragraphs and lists, as Word's do (each with its own spacing, indent and numbering). */
+const TEXT_BOX_BLOCKS = new Set(["paragraph", "heading", "bulletList", "orderedList"])
+
+type JsonContent = { type?: string; attrs?: Record<string, unknown>; content?: JsonContent[]; [key: string]: unknown }
+
+/**
+ * A document's JSON with the text boxes of earlier versions read as they are now: a box held one run of text, each
+ * line break a paragraph of its own (as it was saved to Word).
+ */
+export function withTextBoxParagraphs<T extends JsonContent>(json: T): T {
+  const content = json.content?.map((child) => withTextBoxParagraphs(child))
+  if (json.type !== "textBox") {
+    return content ? { ...json, content } : json
+  }
+  if (!content?.length) {
+    return { ...json, content: [{ type: "paragraph" }] }
+  }
+  if (content.every((child) => TEXT_BOX_BLOCKS.has(String(child.type)))) {
+    return { ...json, content }
+  }
+  const blocks: JsonContent[] = []
+  let line: JsonContent[] = []
+  const endLine = () => {
+    blocks.push({ type: "paragraph", ...(line.length ? { content: line } : {}) })
+    line = []
+  }
+  for (const child of content) {
+    if (child.type === "hardBreak") {
+      endLine()
+    } else if (TEXT_BOX_BLOCKS.has(String(child.type))) {
+      if (line.length) {
+        endLine()
+      }
+      blocks.push(child)
+    } else {
+      line.push(child)
+    }
+  }
+  if (line.length || !blocks.length || content[content.length - 1]?.type === "hardBreak") {
+    endLine()
+  }
+  return { ...json, content: blocks }
+}
+
 export const TextBox = Node.create({
   name: "textBox",
   group: "block",
-  content: "inline*",
+  content: "(paragraph | heading | bulletList | orderedList)+",
   defining: true,
   isolating: true,
   selectable: true,
@@ -587,6 +631,17 @@ export const TextBox = Node.create({
         renderHTML: (attributes) => (attributes.linkId ? { "data-link-id": String(attributes.linkId) } : {}),
       },
       linkSeq: numberAttr("linkSeq", "data-link-seq", 0),
+      // A Word box that does not resize to fit its text (`a:noAutofit`): it keeps its height and what does not fit
+      // in it is not drawn, as in Word (a cover's title box with 138 pt of space after its heading).
+      fixedHeight: {
+        default: false,
+        parseHTML: (element: HTMLElement) => element.hasAttribute("data-fixed-height"),
+        renderHTML: (attributes: Record<string, unknown>) =>
+          attributes.fixedHeight ? { "data-fixed-height": "" } : {},
+      },
+      // A linked box whose text goes on in the next box mid-paragraph: how deep that paragraph is (a list item's
+      // paragraph is deeper), joined to the next box's first again when the chain's text is flowed.
+      continues: numberAttr("continues", "data-continues", 0),
       // A box opened from Word: its look and text as Word wrote them, so saving it unchanged keeps Word's drawing.
       wordBox: {
         default: "",
@@ -624,11 +679,12 @@ export const TextBox = Node.create({
         dom.style.width = `${Math.max(80, Number(next.attrs.width) || 200)}px`
         const height = Number(next.attrs.height) || 0
         body.style.minHeight = height ? `${height}px` : ""
-        // A linked box keeps its size: what does not fit flows on, and the last box clips the rest.
-        const linked = Boolean(next.attrs.linkId)
-        body.style.height = linked && height ? `${height}px` : ""
-        body.style.overflow = linked ? "clip" : ""
-        dom.toggleAttribute("data-linked", linked)
+        // A linked box keeps its size: what does not fit flows on, and the last box clips the rest. So does a Word
+        // box that does not grow with its text.
+        const fixed = Boolean(next.attrs.linkId) || Boolean(next.attrs.fixedHeight)
+        body.style.height = fixed && height ? `${height}px` : ""
+        body.style.overflow = fixed ? "clip" : ""
+        dom.toggleAttribute("data-linked", Boolean(next.attrs.linkId))
         paintTextBoxBody(body, next)
       }
       paint(node)
@@ -712,7 +768,7 @@ export const TextBox = Node.create({
               borderColor: options?.borderColor ?? "#d4d4d4",
               border: options?.border ?? "single",
             },
-            state.schema.text((options?.text || "Text box").slice(0, 120)),
+            state.schema.nodes.paragraph!.create(null, state.schema.text((options?.text || "Text box").slice(0, 120))),
           )
           const insertAt = state.selection.$from.depth === 0 ? state.selection.to : state.selection.$from.after(1)
           tr.insert(insertAt, box)

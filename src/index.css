@@ -2113,11 +2113,11 @@ button.line-menu-row:focus-visible {
   max-width: var(--word-box, none);
   margin-left: calc(-1 * var(--word-hang, 18pt));
   transform: translateX(var(--word-shift, 0));
-  font-family: var(--word-marker-font, inherit);
-  font-size: var(--word-marker-size, inherit);
+  font-family: var(--word-marker-font, var(--word-mark-font, inherit));
+  font-size: var(--word-marker-size, var(--word-mark-size, inherit));
   font-weight: var(--word-marker-weight, inherit);
   font-style: var(--word-marker-style, normal);
-  color: var(--word-marker-color, inherit);
+  color: var(--word-marker-color, var(--word-mark-color, inherit));
   text-decoration: none;
   text-indent: 0;
   white-space: pre;

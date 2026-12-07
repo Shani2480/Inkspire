@@ -83,7 +83,9 @@ This file is the overview; update it in the same commit as the work.
 - ✅ 1.4.1: running heads (STYLEREF in headers and footers) show each page's chapter.
 - ✅ 1.4.2: shapes in line with a paragraph's text drawn in their line.
 - ✅ 1.4.3: an empty header takes its line (the résumé starts where Word's does).
-- ⬜ From the 20 documents (`V1_SCOPE.md`, Known limits): the manual's last 20 px of creep, paragraph formatting in text boxes.
+- ✅ 1.5.0: text boxes hold paragraphs and lists (Word's spacing, indents and numbers in a letter's instructions box);
+  list numbers in their paragraph mark's colour, font and size.
+- ⬜ From the 20 documents (`V1_SCOPE.md`, Known limits): the manual's last 20 px of creep, sub-pixel table borders.
 - ✅ 1.2.1: tables break across pages as Word's (widow control in cells, no lone header row), hairline borders as
   tall as Word's (1/8 pt borders, Word's exact cell margins), no drift from rounded TOC rows or whole-pixel text
   boxes, right tabs in footers kept on the line.

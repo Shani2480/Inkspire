@@ -7,6 +7,11 @@ until a check fails. Collected on 2026-10-24 from the "not checked / not verifie
 
 ## Needs Microsoft Word (open the saved .docx in Word)
 
+- [ ] **1.5.0 text boxes of paragraphs (2026-12-07)** — the Notify letter in the desktop app: each page's box shows
+      its two headings spaced apart and the numbered steps with grey numbers, as in Word; type in a box and press
+      Enter (a new paragraph), save, open in Word: the box keeps its headings' spacing and its numbered list; an
+      untouched box is unchanged. Link two of the app's text boxes and type past the first: the text flows on, and
+      the save opens in Word as one chain.
 - [ ] **1.4.3 empty header (2026-12-04)** — the Google Docs résumé in the desktop app starts its name about 19 px
       from the top, as in Word; save it, open it in Word: unchanged.
 - [ ] **1.4.2 shapes in a line (2026-12-04)** — the thesis in the desktop app: grey boxes over "Figure 1. Figure

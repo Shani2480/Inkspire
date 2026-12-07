@@ -63,6 +63,7 @@ import {
   placeCommentRanges,
   projectionFor,
   blockSections,
+  setBoxBlocksHtml,
   type EditorNote,
   type InlineBuild,
   type JsonNode,
@@ -195,6 +196,8 @@ type Origins = {
   sectionsPlaced: Set<string>
 }
 
+setBoxBlocksHtml(blocksToHtml)
+
 export function wordToEditor(doc: WordDocument): EditorView {
   assignKeys(doc)
   const ctx = projectionFor(doc)
@@ -283,7 +286,7 @@ export function editorToWord(
   build.section = source?.section ?? section
   build.drawingSections = source ? drawingSections(source) : undefined
   build.toc = linkTocEntries(json, section, documentStyles)
-  build.numbering = ensureListNumbering(build.numbering, json, build)
+  build.numbering = ensureListNumbering(build.numbering, build)
   const blocks = blocksFromNodes(json.content ?? [], build, 0, true)
   dropEditorTrailingParagraph(blocks, endsAfterHeading(json.content ?? []))
   const nextId = storyIds(source)
@@ -600,7 +603,7 @@ function newBuild(
   origins: Origins,
   reserved: Iterable<string> = [],
 ): Build {
-  return {
+  const build: Build = {
     styles: documentStyles,
     wordStyles: source?.styles.styles ?? [],
     media: [...(source?.media ?? [])],
@@ -627,6 +630,9 @@ function newBuild(
     sectionEnds: [],
     nextNote: { footnote: nextNoteId(source?.footnotes), endnote: nextNoteId(source?.endnotes) },
   }
+  // A text box's paragraphs and lists are written as the body's are.
+  build.boxBlocks = (nodes) => paragraphsIn(blocksFromNodes(nodes, build, 0))
+  return build
 }
 
 /**
@@ -636,7 +642,7 @@ function newBuild(
 function assignKeys(doc: WordDocument) {
   const used = new Set<string>()
   // The header and footer parts are read like the body, so their paragraphs carry anchors too.
-  const blocks = [...doc.blocks, ...(doc.section?.references ?? []).flatMap((story) => story.blocks)]
+  const blocks = withBoxParagraphs([...doc.blocks, ...(doc.section?.references ?? []).flatMap((story) => story.blocks)])
   const tables = tablesIn(blocks)
   const paragraphs = paragraphsIn(blocks)
   for (const item of [...paragraphs, ...tables, ...runsIn(blocks)]) {
@@ -666,7 +672,19 @@ function assignKeys(doc: WordDocument) {
   }
 }
 
+/**
+ * Blocks and the paragraphs of the text boxes in them: a box's paragraphs are kept by their anchors as the body's
+ * are, so an edited box writes Word's own formatting where it is unchanged.
+ */
+function withBoxParagraphs(blocks: Block[]): Block[] {
+  const boxed = runsIn(blocks).flatMap((run) =>
+    run.content.flatMap((item) => (item.kind === "drawing" && item.boxParagraphs ? item.boxParagraphs : [])),
+  )
+  return boxed.length ? [...blocks, ...boxed] : blocks
+}
+
 function originsOf(source: WordDocument | null): Origins {
+  const blocks = withBoxParagraphs(source?.blocks ?? [])
   const origins: Origins = {
     paragraphs: new Map(),
     tables: new Map(),
@@ -675,17 +693,17 @@ function originsOf(source: WordDocument | null): Origins {
     runParagraphs: new Map(),
     sectionsPlaced: new Set(),
   }
-  for (const paragraph of paragraphsIn(source?.blocks ?? [])) {
+  for (const paragraph of paragraphsIn(blocks)) {
     if (paragraph.key && !origins.paragraphs.has(paragraph.key)) {
       origins.paragraphs.set(paragraph.key, paragraph)
     }
   }
-  for (const table of tablesIn(source?.blocks ?? [])) {
+  for (const table of tablesIn(blocks)) {
     if (table.key && !origins.tables.has(table.key)) {
       origins.tables.set(table.key, table)
     }
   }
-  for (const run of runsIn(source?.blocks ?? [])) {
+  for (const run of runsIn(blocks)) {
     if (run.key && !origins.runs.has(run.key)) {
       origins.runs.set(run.key, run)
     }
@@ -701,7 +719,7 @@ function originsOf(source: WordDocument | null): Origins {
       }
     }
   }
-  for (const paragraph of paragraphsIn(source?.blocks ?? [])) {
+  for (const paragraph of paragraphsIn(blocks)) {
     visit(paragraph.inlines, undefined)
     for (const run of runsIn([paragraph])) {
       if (run.key) {
@@ -1036,7 +1054,7 @@ function listItemHtml(paragraph: Paragraph, numId: number, items: Paragraph[], c
     ind?.hanging !== undefined ? ind.hanging / 20 : ind?.firstLine !== undefined ? -ind.firstLine / 20 : undefined
   const attributes = `${indent}${shift ? ` data-word-shift="${Math.round(shift * 100) / 100}"` : ""}${
     hang !== undefined ? ` data-word-own-hang="${Math.round(hang * 100) / 100}"` : ""
-  }`
+  }${markAttribute(paragraph, ctx)}`
   // A list item has to open with a paragraph; without a blank one the picture would be pushed out of the list.
   // In the picture's paragraph style, so it is spaced as that paragraph (a List Paragraph's contextual spacing); it
   // has no key, so a save still leaves it out.
@@ -1048,6 +1066,15 @@ function listItemHtml(paragraph: Paragraph, numId: number, items: Paragraph[], c
       ? `<p${paragraph.styleId ? ` data-word-style="${escapeAttribute(paragraph.styleId)}"` : ""}></p>`
       : ""
   return `<li${attributes}>${opening}${html}</li>`
+}
+
+/** The paragraph mark's colour, font and size, which Word draws the item's number in (`wordMark`, indent.ts). */
+function markAttribute(paragraph: Paragraph, ctx: Projection) {
+  const mark = paragraph.markRPr
+  const color = mark.color && mark.color !== "auto" ? `#${mark.color.toLowerCase()}` : ""
+  const font = fontOf(mark.rFonts, ctx.theme ?? themeFontsOf(ctx.doc)) ?? ""
+  const size = mark.sz ? String(mark.sz / 2) : ""
+  return color || font || size ? ` data-word-mark="${escapeAttribute(`${color}|${font}|${size}`)}"` : ""
 }
 
 const breakTypes = new WeakMap<WordDocument, Map<Paragraph, SectionProps["type"]>>()
@@ -2442,7 +2469,7 @@ function storyBlocks(
     build.usedParts?.add(item.name.toLowerCase())
   }
   const json = chromeJson(html)
-  shared.numbering = ensureListNumbering(shared.numbering, json, build)
+  shared.numbering = ensureListNumbering(shared.numbering, build)
   build.numbering = shared.numbering
   const blocks = html ? blocksFromNodes(json.content ?? [], build, 0) : []
   dropEditorTrailingParagraph(blocks)
@@ -3520,12 +3547,10 @@ function gridColumn(cells: { gridSpan?: number }[], index: number) {
   return cells.slice(0, index).reduce((sum, cell) => sum + (cell.gridSpan ?? 1), 0)
 }
 
-function ensureListNumbering(numbering: NumberingDefinitions, json: JsonNode, build: Build) {
+function ensureListNumbering(numbering: NumberingDefinitions, build: Build) {
   build.appLists = new Map()
-  if (!treeHas(json, "bulletList") && !treeHas(json, "orderedList")) {
-    return numbering
-  }
-  // Copies, so app lists can add their numbering to them while the body is written.
+  // Copies, so app lists can add their numbering to them while the body is written (a text box's lists, inside
+  // its picture's object, are not seen in the tree).
   return { ...numbering, abstracts: [...numbering.abstracts], instances: [...numbering.instances] }
 }
 
@@ -3865,13 +3890,6 @@ function normalizedText(text: string) {
 function headingLevel(value: unknown) {
   const level = numberAttr(value)
   return level && level >= 1 && level <= 6 ? level : 1
-}
-
-function treeHas(node: JsonNode, type: string): boolean {
-  if (node.type === type) {
-    return true
-  }
-  return (node.content ?? []).some((child) => treeHas(child, type))
 }
 
 function twipsToMm(twips: number) {

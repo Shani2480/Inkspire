@@ -1,7 +1,7 @@
 {
   "name": "inkspire",
   "private": true,
-  "version": "1.4.3",
+  "version": "1.5.0",
   "author": "The Inkspire authors",
   "license": "MIT",
   "type": "module",

@@ -1015,6 +1015,29 @@ function chainIdsOf(doc: WordDocument) {
 
 const ALIGN_OF_JC: Record<string, string> = { center: "center", right: "right", end: "right", both: "justify" }
 
+/** The body's blocks as editor HTML (`blocksToHtml`, given by the projection), for a text box's paragraphs. */
+let boxBlocksHtml: ((blocks: Paragraph[], ctx: Projection) => string) | null = null
+
+export function setBoxBlocksHtml(show: (blocks: Paragraph[], ctx: Projection) => string) {
+  boxBlocksHtml = show
+}
+
+/**
+ * A text box's paragraphs as the body's are shown: each with its own spacing, indent, style and list numbering. The
+ * state of the paragraph the box sits in is kept around them.
+ */
+function boxParagraphsHtml(paragraphs: Paragraph[], ctx: Projection) {
+  if (!boxBlocksHtml) {
+    return paragraphs.map((paragraph) => `<p>${inlinesHtml(paragraph.inlines, ctx)}</p>`).join("")
+  }
+  const { textParagraph, paragraphStyleId, halfSpaces, section } = ctx
+  try {
+    return boxBlocksHtml(paragraphs, ctx)
+  } finally {
+    Object.assign(ctx, { textParagraph, paragraphStyleId, halfSpaces, section })
+  }
+}
+
 /**
  * A Word text box, shown as the app's own: a picture carrying the text box, which opens as one with Word's text
  * (as HTML, read into the box when it is restored), formatting, size and place. A box later in a chain of linked
@@ -1043,7 +1066,7 @@ function textBoxPictureHtml(run: Run, ctx: Projection) {
   }
   const link = box.linked ?? (head ? { id: box.txbxId, seq: 0 } : null)
   const paragraphs = drawing.boxParagraphs
-  const html = box.linked ? "" : paragraphs.map((paragraph) => inlinesHtml(paragraph.inlines, ctx)).join("<br>")
+  const html = box.linked ? "" : boxParagraphsHtml(paragraphs, ctx)
   const width = Math.max(1, Math.round((drawing.cx ?? 0) / EMU_PER_PX))
   const height = Math.max(1, Math.round((drawing.cy ?? 0) / EMU_PER_PX))
   const textBox = {
@@ -1053,10 +1076,11 @@ function textBoxPictureHtml(run: Run, ctx: Projection) {
       width,
       // Resize shape to fit text: as high as the text, as the app's own boxes are by default.
       height: box.autoFit && !link ? 0 : height,
-      textAlign: ALIGN_OF_JC[paragraphs[0]?.pPr.jc ?? ""] ?? null,
-      // The text's indent, as its first paragraph has it (the app's box indents all its text alike).
-      indentLeft: (paragraphs[0]?.pPr.ind?.left ?? 0) / 20,
-      indentFirst: ((paragraphs[0]?.pPr.ind?.firstLine ?? 0) - (paragraphs[0]?.pPr.ind?.hanging ?? 0)) / 20,
+      fixedHeight: !box.autoFit && !link,
+      // Each paragraph keeps its own alignment and indent.
+      textAlign: null,
+      indentLeft: 0,
+      indentFirst: 0,
       linkId: link ? `word-${link.id}` : "",
       linkSeq: link?.seq ?? 0,
       alt: drawing.name && !/^[A-Za-z ]+ \d+$/.test(drawing.name) ? drawing.name : "",
@@ -1885,6 +1909,8 @@ export type InlineBuild = {
   nextNote?: { footnote: number; endnote: number }
   /** Content controls made while saving (citations, the bibliography): their w:id is unique in the document. */
   controlIds?: number
+  /** A text box's blocks (paragraphs and lists) as Word's paragraphs, written as the body's are. */
+  boxBlocks?: (nodes: JsonNode[]) => Paragraph[]
 }
 
 /** A note made in the editor: its reference's id in the body and its text, written to footnotes or endnotes.xml. */
@@ -2917,6 +2943,13 @@ const JC_OF_ALIGN: Record<string, JcValue> = { center: "center", right: "right",
 
 /** A text box's text as Word's paragraphs: each line (a line break in the box) a paragraph, in the box's alignment. */
 function textBoxParagraphs(content: JsonNode[], attrs: Record<string, unknown>, build: InlineBuild): Paragraph[] {
+  const blocks = content.length > 0 && content.every((node) => !isInlineJson(node))
+  if (blocks && build.boxBlocks) {
+    return withBoxFormat(build.boxBlocks(content), attrs).map((paragraph) => ({
+      ...paragraph,
+      inlines: paragraph.inlines.flatMap(plainInline),
+    }))
+  }
   const lines: JsonNode[][] = [[]]
   for (const node of content) {
     if (node.type === "hardBreak") {
@@ -2938,6 +2971,32 @@ function textBoxParagraphs(content: JsonNode[], attrs: Record<string, unknown>, 
     markRPr: {},
     inlines: inlinesFromEditor(line, build).flatMap(plainInline),
   }))
+}
+
+const BOX_BLOCKS = new Set(["paragraph", "heading", "bulletList", "orderedList"])
+
+function isInlineJson(node: JsonNode) {
+  return !BOX_BLOCKS.has(String(node.type))
+}
+
+/** The box's own alignment and indent (Align Left … Justify on the box) for paragraphs without their own. */
+function withBoxFormat(paragraphs: Paragraph[], attrs: Record<string, unknown>) {
+  const jc = JC_OF_ALIGN[String(attrs.textAlign ?? "")]
+  const left = Math.round((Number(attrs.indentLeft) || 0) * 20)
+  const first = Math.round((Number(attrs.indentFirst) || 0) * 20)
+  return paragraphs.map((paragraph) => {
+    const pPr = { ...paragraph.pPr }
+    if (jc && !pPr.jc) {
+      pPr.jc = jc
+    }
+    if ((left || first) && !pPr.ind) {
+      pPr.ind = {
+        ...(left ? { left } : {}),
+        ...(first > 0 ? { firstLine: first } : first < 0 ? { hanging: -first } : {}),
+      }
+    }
+    return { ...paragraph, pPr }
+  })
 }
 
 /**

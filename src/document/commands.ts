@@ -1,3 +1,4 @@
+import { withTextBoxParagraphs } from "@/editor/objects"
 import { applyOpenedNotes, notesForSave } from "@/document/note-settings"
 import { applyOpenedSources, sourcesForSave } from "@/document/bibliography-store"
 import { applyOpenedReview, reviewForSave } from "@/document/review"
@@ -1221,7 +1222,7 @@ export async function restoreRecoveryDocument(offer: RecoveryOffer) {
   useStyleStore.getState().load(withStyles.styles ?? defaultStyles())
   const unpacked = unpackDocument(withStyles.html)
   if (offer.json && typeof offer.json === "object") {
-    editor.commands.setContent(offer.json, { emitUpdate: false })
+    editor.commands.setContent(withTextBoxParagraphs(offer.json as Record<string, unknown>), { emitUpdate: false })
   } else {
     editor.commands.setContent(unpacked.html, { emitUpdate: false })
   }

@@ -9,6 +9,20 @@ export type Release = { version: string; date: string; notes: ReleaseNote[] }
 
 export const RELEASES: Release[] = [
   {
+    version: "1.5.0",
+    date: "2026-12-07",
+    notes: [
+      {
+        title: "Text boxes hold paragraphs and lists",
+        text: "A text box now holds paragraphs of its own, each with its own spacing, indent and style, and numbered or bulleted lists. Word's text boxes open as Word draws them, a letter's instructions with their headings and numbered steps, and press Enter in a text box to start a new paragraph.",
+      },
+      {
+        title: "List numbers in their text's colour",
+        text: "A list number with no formatting of its own now takes the colour, font and size of its paragraph's mark, as Word draws it: grey steps have grey numbers.",
+      },
+    ],
+  },
+  {
     version: "1.4.3",
     date: "2026-12-04",
     notes: [

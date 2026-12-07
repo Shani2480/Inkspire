@@ -9,6 +9,7 @@ import {
   breakTextBoxLink,
   canLinkTo,
   chainAt,
+  chainText,
   flowBreaks,
   flowChain,
   hasNextBox,
@@ -71,14 +72,14 @@ describe("Linked text boxes (Create Link)", () => {
   it("finds where the text breaks between boxes, at the start of a word", () => {
     const editor = make("aaa bbb ccc ddd", "", "")
     const text = editor.state.doc.nodeAt(boxes(editor)[0]!)!.content
-    // Ten characters fit in each box.
-    const fits = (_: number, piece: typeof text) => piece.size <= 10
-    expect(flowBreaks(text, 3, fits)).toEqual([8, 15])
+    // Ten characters fit in each box (the text is in a paragraph: its characters start at 1).
+    const fits = (_: number, piece: typeof text) => piece.textBetween(0, piece.size).length <= 10
+    expect(flowBreaks(text, 3, fits)).toEqual([9, 17])
     // A box that grows with its text takes all of it.
-    expect(flowBreaks(text, 2, () => null)).toEqual([15])
+    expect(flowBreaks(text, 2, () => null)).toEqual([17])
     // A word longer than the box breaks inside it.
     const long = make("abcdefghijklmnop").state.doc.firstChild!.content
-    expect(flowBreaks(long, 2, (_, piece) => piece.size <= 10)).toEqual([10])
+    expect(flowBreaks(long, 2, fits)).toEqual([11])
   })
 
   it("moves the text into the boxes, the cursor going with the text it was in", () => {
@@ -86,26 +87,30 @@ describe("Linked text boxes (Create Link)", () => {
     chain(editor)
     const [first] = boxes(editor) as [number]
     // The cursor after "ccc".
-    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, first + 1 + 11)))
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, first + 2 + 11)))
     const chained = [...textBoxChains(editor.state.doc).values()][0]!
-    editor.view.dispatch(flowChain(editor.state, chained, [8])!)
+    editor.view.dispatch(flowChain(editor.state, chained, [9])!)
     expect(texts(editor)).toEqual(["aaa bbb ", "ccc"])
     const second = boxes(editor)[1]!
-    expect(editor.state.selection.head).toBe(second + 1 + 3)
+    expect(editor.state.selection.head).toBe(second + 2 + 3)
+    // The paragraph goes on in the next box: one paragraph again in the chain's text.
+    expect(editor.state.doc.nodeAt(boxes(editor)[0]!)!.attrs.continues).toBe(1)
+    expect(chainText([...textBoxChains(editor.state.doc).values()][0]!).childCount).toBe(1)
     // Already flowed: nothing to do.
-    expect(flowChain(editor.state, [...textBoxChains(editor.state.doc).values()][0]!, [8])).toBeNull()
+    expect(flowChain(editor.state, [...textBoxChains(editor.state.doc).values()][0]!, [9])).toBeNull()
     // Text that fits again comes back.
-    editor.view.dispatch(flowChain(editor.state, [...textBoxChains(editor.state.doc).values()][0]!, [11])!)
+    editor.view.dispatch(flowChain(editor.state, [...textBoxChains(editor.state.doc).values()][0]!, [13])!)
     expect(texts(editor)).toEqual(["aaa bbb ccc", ""])
+    expect(editor.state.doc.nodeAt(boxes(editor)[0]!)!.attrs.continues).toBe(0)
   })
 
   it("undoes the flow with the typing that caused it", () => {
     const editor = make("aaa bbb", "")
     chain(editor)
     const [first] = boxes(editor) as [number]
-    const typing = editor.state.tr.insertText(" ccc", first + 1 + 7)
+    const typing = editor.state.tr.insertText(" ccc", first + 2 + 7)
     editor.view.dispatch(typing)
-    const flow = flowChain(editor.state, [...textBoxChains(editor.state.doc).values()][0]!, [8])!
+    const flow = flowChain(editor.state, [...textBoxChains(editor.state.doc).values()][0]!, [9])!
     editor.view.dispatch(flow.setMeta("appendedTransaction", typing))
     expect(texts(editor)).toEqual(["aaa bbb ", "ccc"])
     undo(editor.state, editor.view.dispatch)
@@ -118,7 +123,7 @@ describe("Linked text boxes (Create Link)", () => {
     const chained = [...textBoxChains(editor.state.doc).values()][0]!
     expect(chained).toHaveLength(3)
     editor.view.dispatch(
-      editor.state.tr.insertText(" two ", chained[1]!.pos + 1).insertText("three", chained[2]!.pos + 1 + 5),
+      editor.state.tr.insertText(" two ", chained[1]!.pos + 2).insertText("three", chained[2]!.pos + 2 + 5),
     )
     expect(texts(editor)).toEqual(["one", " two ", "three"])
     editor.view.dispatch(breakTextBoxLink(editor.state, boxes(editor)[0]!)!)
@@ -134,7 +139,7 @@ describe("Linked text boxes (Create Link)", () => {
     const editor = make("one", "", "")
     chain(editor)
     const at = boxes(editor)
-    editor.view.dispatch(editor.state.tr.insertText(" two", at[1]! + 1).insertText(" three", at[2]! + 1 + 4))
+    editor.view.dispatch(editor.state.tr.insertText(" two", at[1]! + 2).insertText(" three", at[2]! + 2 + 4))
     expect(texts(editor)).toEqual(["one", " two", " three"])
     // The middle box goes: its text joins the first box's, and the chain is the first and last.
     const middle = boxes(editor)[1]!
@@ -170,12 +175,12 @@ describe("Linked text boxes (Create Link)", () => {
     const editor = make("aaa bbb", "")
     chain(editor)
     const [first] = boxes(editor) as [number]
-    editor.view.dispatch(editor.state.tr.insertText(" ccc", first + 1 + 7))
-    const flow = flowChain(editor.state, [...textBoxChains(editor.state.doc).values()][0]!, [8])!
+    editor.view.dispatch(editor.state.tr.insertText(" ccc", first + 2 + 7))
+    const flow = flowChain(editor.state, [...textBoxChains(editor.state.doc).values()][0]!, [9])!
     editor.view.dispatch(asFlow(flow, editor.state))
     // Typing goes on in the second box, which history alone would make a step of its own.
     const second = boxes(editor)[1]!
-    editor.view.dispatch(editor.state.tr.insertText("d", second + 1 + 3))
+    editor.view.dispatch(editor.state.tr.insertText("d", second + 2 + 3))
     expect(texts(editor)).toEqual(["aaa bbb ", "cccd"])
     undo(editor.state, editor.view.dispatch)
     expect(texts(editor)).toEqual(["aaa bbb", ""])

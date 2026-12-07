@@ -143,7 +143,7 @@ describe("Word's text boxes as text boxes", () => {
       })
       editor
         .chain()
-        .setTextSelection(at + 1 + "TEXTBOX".length)
+        .setTextSelection(at + 2 + "TEXTBOX".length)
         .insertContent(" EDITED")
         .run()
       editor
@@ -163,7 +163,7 @@ describe("Word's text boxes as text boxes", () => {
       try {
         restoreObjects(reopened)
         expect(textBoxes(reopened)[0]?.textContent).toBe("TEXTBOX EDITED-TEXT")
-        expect(textBoxes(reopened)[0]?.attrs.textAlign).toBe("center")
+        expect(textBoxes(reopened)[0]?.firstChild?.attrs.textAlign).toBe("center")
       } finally {
         reopened.destroy()
       }
@@ -190,8 +190,10 @@ describe("Word's text boxes as text boxes", () => {
     try {
       restoreObjects(editor)
       const [box] = textBoxes(editor)
-      expect(box?.attrs).toMatchObject({ indentLeft: 70.8, indentFirst: 35.4 })
-      expect(textLayoutStyle(box!.attrs)).toMatchObject({ padding: "4.8px 9.6px 4.8px 104px", textIndent: "47.2px" })
+      // The indent is the paragraph's own, as in the body; the box adds none of its own.
+      expect(box?.attrs).toMatchObject({ indentLeft: 0, indentFirst: 0 })
+      expect(box!.firstChild!.attrs).toMatchObject({ indent: 4, specialIndent: "first:1.25" })
+      expect(textLayoutStyle(box!.attrs)).toMatchObject({ textIndent: "" })
       let at = 0
       editor.state.doc.descendants((node, pos) => {
         if (node.type.name === "textBox") {
@@ -200,7 +202,7 @@ describe("Word's text boxes as text boxes", () => {
       })
       editor
         .chain()
-        .setTextSelection(at + 1 + "TEXTBOX".length)
+        .setTextSelection(at + 2 + "TEXTBOX".length)
         .insertContent(" EDITED")
         .run()
       const { xml } = await save(editor, opened)

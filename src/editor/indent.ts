@@ -115,6 +115,27 @@ export const IndentedListItem = ListItem.extend({
           return shift ? { "data-word-shift": String(shift) } : {}
         },
       },
+      /**
+       * Word draws an item's number in its paragraph mark's colour, font and size ("#808080|Helvetica|14", any part
+       * empty) where its level sets none of its own (`--word-mark-*`, index.css).
+       */
+      wordMark: {
+        default: null,
+        parseHTML: (element: HTMLElement) => element.getAttribute("data-word-mark") || null,
+        renderHTML: (attributes: { wordMark?: string | null }) => {
+          const [color = "", font = "", size = ""] = String(attributes.wordMark || "").split("|")
+          const style = [
+            /^#[0-9a-f]{6}$/i.test(color) ? `--word-mark-color: ${color}` : "",
+            font ? `--word-mark-font: ${cssString(font)}` : "",
+            wordPoints(size) ? `--word-mark-size: ${wordPoints(size)}pt` : "",
+          ]
+            .filter(Boolean)
+            .join("; ")
+          return attributes.wordMark
+            ? { "data-word-mark": String(attributes.wordMark), ...(style ? { style } : {}) }
+            : {}
+        },
+      },
       /** An item from Word with its own hanging (or first-line, negative) indent for its marker, in pt. */
       wordOwnHang: {
         default: null,

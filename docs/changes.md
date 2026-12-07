@@ -5,6 +5,33 @@ wrong or missing, what changed, where (files, tests), how it was checked, and wh
 story of each feature stays in `next-todo.md` under its section; `verify-list.md` holds what still needs a check
 in Word, Chrome or the desktop app.
 
+## 2026-12-07
+
+### Text boxes hold paragraphs and lists (v1.5.0)
+
+The Notify letter's instruction boxes (one a page) showed their headings and numbered steps as plain lines run
+together: the app's text box held one run of text, Word's paragraphs joined by line breaks, so their spacing, list
+numbers and hanging indents were lost.
+
+- **Paragraphs and lists in a box** (`TextBox` in `objects.ts`, content `(paragraph | heading | bulletList |
+orderedList)+`): a Word box's paragraphs open as the body's do (`boxParagraphsHtml` in `inlines.ts`, given the
+  projection's `blocksToHtml`), each with its spacing, indent, style and numbering; they are saved as the body's are
+  (`build.boxBlocks`), keeping Word's own formatting where unchanged (box paragraphs and runs get anchors,
+  `withBoxParagraphs` in `project.ts`). An untouched box is still saved as Word wrote it. Enter in a box starts a new
+  paragraph. Boxes of earlier versions open with a paragraph per line (`withTextBoxParagraphs`, also for recovery).
+- **Linked boxes** (`text-box-link.ts`): the chain's text is flowed as blocks; a paragraph split between two boxes
+  (`continues`, how deep the split is) joins again when the chain is flowed or saved (`chainText`, `chainsAsWord`);
+  boxes break after a space or at a paragraph's end; an empty box in a chain adds nothing.
+- **List numbers in their mark's look** (`wordMark` on list items, `--word-mark-*` in `index.css`): a level without
+  a colour, font or size of its own draws its number in the paragraph mark's, as Word does (the letter's grey steps).
+- **Fixed-size Word boxes** (`fixedHeight`, `a:noAutofit`): keep their height and clip what does not fit, as Word
+  does; the thesis's title box (138 pt of space after its heading) otherwise grew over the text below.
+- Checked: the Notify letter's two pages match Word's boxes (headings, spacing, numbers, wrapped lines); the thesis
+  cover's title is now centred as in Word; the 12 other documents draw as in 1.4.3 (sub-pixel anti-aliasing on the
+  CV and résumé); the manual keeps 129 pages. `text-box-paragraphs.test.ts`; the link and Word text box tests
+  updated to paragraph positions; all 1,837 tests pass.
+- Open: the thesis cover's in-line title box floats in the app and the lines under it are missing (`next-todo.md`).
+
 ## 2026-12-04
 
 ### An empty header takes its line (v1.4.3)

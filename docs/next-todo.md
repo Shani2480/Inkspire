@@ -95,9 +95,12 @@ Items built but not yet checked in Word, Chrome or the desktop app are collected
 
 - [x] **20 real documents compared with Word (2026-12-01, v1.3.1):** seven public documents added and their
       differences fixed (`changes.md`). Left, in `V1_SCOPE.md` "Known limits from the 20-document set": the manual's
-      text up to 20 px off its sheets after 1.3.5 (129 pages as Word; small steps near pages 31, 50 and 73), paragraph spacing and
-      numbers in text boxes, sub-pixel table borders, and the LibreOffice manual's save
-      (a floating picture beside equations, one picture group; 130 pages in Word for 129).
+      text up to 20 px off its sheets after 1.3.5 (129 pages as Word; small steps near pages 31, 50 and 73), sub-pixel
+      table borders, and the LibreOffice manual's save (a floating picture beside equations, one picture group; 130
+      pages in Word for 129). Paragraph spacing and numbers in text boxes: done in 1.5.0.
+- [ ] **The thesis cover (found 2026-12-07):** its title box is In Line with Text in Word (a `wp:inline` text box on
+      its own line) and floats in the app, and the lines under it ("A Thesis in the Field of …", the degree) do not
+      show; the university and date sit about 200 px higher than Word's.
 - [x] **In-app updates (2026-12-01, v1.3.0):** Inkspire updates itself from the GitHub releases, as Cells
       (`docs/release.md`, "Updates"; `changes.md`). Left: add the secrets `TAURI_SIGNING_PRIVATE_KEY` and
       `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` to the repository, publish a release, then the checks in `verify-list.md`.
@@ -182,6 +185,7 @@ tall as their mark, page breaks among text, the break paragraph's own line, text
        12 of 12 test paragraphs as Word's; in the desktop app (WebKitGTK) 12 of 12 since 1.1.5 (its whole-pixel glyph widths at 1x allowed for).
 2. [x] Text box paragraphs: a paragraph indent inside a text box was not drawn (the cover title 86 px left of Word's).
        Fixed in 1.1.2 (the first paragraph's indent; different indents per paragraph in one box are not yet drawn).
+       Since 1.5.0 a text box holds paragraphs and lists, each with its own indent, spacing, style and numbering.
 3. [x] A floating table (`w:tblpPr`) as wide as the text: the text after it ran under its last row. Fixed
        2026-11-26: a band across the text, as Word leaves text only above and below it.
 4. [x] Document grid (`w:docGrid w:type="lines"`): dropped on save and not drawn. Fixed 2026-11-26 (rule measured

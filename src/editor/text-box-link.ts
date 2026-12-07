@@ -17,6 +17,58 @@ import { paintTextBoxBody } from "@/editor/objects"
 
 export type ChainBox = { pos: number; node: ProseNode }
 
+/** How deep a box's last paragraph goes on into the next box (0: the box ends at the end of a paragraph). */
+function continuesOf(box: ChainBox) {
+  return Math.max(0, Math.round(Number(box.node.attrs.continues) || 0))
+}
+
+/** `after` added to `before`, the `depth` nodes at their meeting joined again (a paragraph split between boxes). */
+function joined(before: Fragment, after: Fragment, depth: number): Fragment {
+  const last = before.lastChild
+  const first = after.firstChild
+  if (depth <= 0 || !last || !first || last.type !== first.type || last.isLeaf) {
+    return before.append(after)
+  }
+  const middle = last.copy(joined(last.content, first.content, depth - 1))
+  return before.replaceChild(before.childCount - 1, middle).append(after.cut(first.nodeSize))
+}
+
+/** A box holding nothing but its empty paragraph: no text of its own in the chain's (a box waiting for text). */
+function emptyBox(box: ChainBox) {
+  return box.node.childCount === 1 && box.node.firstChild!.isTextblock && box.node.firstChild!.content.size === 0
+}
+
+/** A chain's whole text: each box's in turn, a paragraph split between two boxes one again. */
+export function chainText(boxes: ChainBox[]) {
+  let text = Fragment.empty
+  let depth = 0
+  for (const [index, box] of boxes.entries()) {
+    if (index > 0 && emptyBox(box)) {
+      continue
+    }
+    text = joined(text, box.node.content, depth)
+    depth = continuesOf(box)
+  }
+  return text
+}
+
+/** How many nodes (a paragraph, a list and its item) are open at `pos` in `fragment`: 0 between its blocks. */
+export function depthAt(fragment: Fragment, pos: number): number {
+  let offset = 0
+  for (let index = 0; index < fragment.childCount; index += 1) {
+    const child = fragment.child(index)
+    const end = offset + child.nodeSize
+    if (pos > offset && pos < end && !child.isText && !child.isLeaf) {
+      return 1 + (child.isTextblock ? 0 : depthAt(child.content, pos - offset - 1))
+    }
+    if (end >= pos) {
+      return 0
+    }
+    offset = end
+  }
+  return 0
+}
+
 /** Every chain in the document, each in its order. */
 export function textBoxChains(doc: ProseNode) {
   const chains = new Map<string, ChainBox[]>()
@@ -60,7 +112,9 @@ export function canLinkTo(doc: ProseNode, source: number, target: number) {
     source !== target &&
     !hasNextBox(doc, source) &&
     !to.attrs.linkId &&
-    to.content.size === 0,
+    to.textContent === "" &&
+    to.childCount === 1 &&
+    to.firstChild!.childCount === 0,
   )
 }
 
@@ -105,20 +159,23 @@ export function breakTextBoxLink(state: EditorState, pos: number): Transaction |
     return null
   }
   const after = chain.boxes.slice(chain.index + 1)
-  const text = after.reduce((all, box) => all.append(box.node.content), Fragment.empty)
+  const own = chain.boxes[chain.index]!
+  const text = chainText([own, ...after])
   const id = after.length > 1 ? newChainId() : ""
+  const empty = Fragment.from(state.schema.nodes.paragraph!.create())
   const tr = state.tr
   // From the last box back, so the places before stay good.
   for (let place = after.length - 1; place >= 0; place -= 1) {
     const box = after[place]!
-    tr.replaceWith(box.pos + 1, box.pos + 1 + box.node.content.size, Fragment.empty)
-    tr.setNodeMarkup(box.pos, undefined, { ...box.node.attrs, linkId: id, linkSeq: id ? place : 0 })
+    tr.replaceWith(box.pos + 1, box.pos + 1 + box.node.content.size, empty)
+    tr.setNodeMarkup(box.pos, undefined, { ...box.node.attrs, linkId: id, linkSeq: id ? place : 0, continues: 0 })
   }
-  const own = chain.boxes[chain.index]!
-  tr.insert(own.pos + 1 + own.node.content.size, text)
-  if (chain.index === 0) {
-    tr.setNodeMarkup(own.pos, undefined, { ...own.node.attrs, linkId: "", linkSeq: 0 })
-  }
+  tr.replaceWith(own.pos + 1, own.pos + 1 + own.node.content.size, text)
+  tr.setNodeMarkup(own.pos, undefined, {
+    ...own.node.attrs,
+    continues: 0,
+    ...(chain.index === 0 ? { linkId: "", linkSeq: 0 } : {}),
+  })
   return tr.setSelection(NodeSelection.create(tr.doc, own.pos))
 }
 
@@ -147,33 +204,81 @@ export function flowBreaks(text: Fragment, boxes: number, fits: (index: number, 
         high = middle
       }
     }
-    // Back to after the last space, so a word is not split between boxes (one longer than the box is).
-    const kept = text.textBetween(start, low, undefined, "\uFFFC")
-    const space = kept.lastIndexOf(" ")
-    const end = space >= 0 && low < text.size ? start + space + 1 : low
+    // Back to after the last space or paragraph, so a word is not split between boxes (one longer than the box is).
+    const back = lastBreakBefore(text, start, low)
+    const end = back > start && low < text.size ? back : low
     breaks.push(end)
     start = end
   }
   return breaks
 }
 
+/**
+ * The last place in `text` between `start` and `end` a box can end at: after a space, or at the end of a paragraph;
+ * `start` when there is none.
+ */
+function lastBreakBefore(text: Fragment, start: number, end: number) {
+  let found = start
+  text.nodesBetween(start, end, (node, pos) => {
+    if (node.isText) {
+      const value = node.text ?? ""
+      for (let index = 0; index < value.length; index += 1) {
+        const after = pos + index + 1
+        if (value[index] === " " && after > start && after <= end) {
+          found = Math.max(found, after)
+        }
+      }
+      return false
+    }
+    if (node.isTextblock && pos + node.nodeSize <= end) {
+      found = Math.max(found, pos + node.nodeSize)
+    }
+    return true
+  })
+  return found
+}
+
 /** The transaction that puts each box's share of the chain's text in it, the cursor kept in the text; or null. */
 export function flowChain(state: EditorState, boxes: ChainBox[], breaks: number[]): Transaction | null {
-  const text = boxes.reduce((all, box) => all.append(box.node.content), Fragment.empty)
+  const text = chainText(boxes)
   const ends = [...breaks, text.size]
-  const pieces = ends.map((end, index) => text.cut(index ? ends[index - 1]! : 0, end))
-  if (pieces.every((piece, index) => piece.eq(boxes[index]!.node.content))) {
+  const starts = ends.map((_, index) => (index ? ends[index - 1]! : 0))
+  // How deep each box's text starts inside a paragraph its box before ends in.
+  const opens = starts.map((start) => (start > 0 && start < text.size ? depthAt(text, start) : 0))
+  const empty = Fragment.from(state.schema.nodes.paragraph!.create())
+  const pieces = ends.map((end, index) => {
+    const piece = text.cut(starts[index]!, end)
+    return piece.size ? piece : empty
+  })
+  const continues = boxes.map((_, index) =>
+    index < boxes.length - 1 && pieces[index + 1] !== empty ? opens[index + 1]! : 0,
+  )
+  if (
+    pieces.every(
+      (piece, index) => piece.eq(boxes[index]!.node.content) && continuesOf(boxes[index]!) === continues[index],
+    )
+  ) {
     return null
   }
   // The cursor (or selection) by its place in the chain's text, to put back in whichever box that is now in.
   const offsetOf = (pos: number) => {
-    let before = 0
-    for (const box of boxes) {
+    let base = 0
+    let depth = 0
+    for (const [index, box] of boxes.entries()) {
       const start = box.pos + 1
-      if (pos >= start && pos <= start + box.node.content.size) {
-        return before + pos - start
+      const inside = pos >= start && pos <= start + box.node.content.size
+      if (index > 0 && emptyBox(box)) {
+        if (inside) {
+          return base
+        }
+        continue
       }
-      before += box.node.content.size
+      base -= 2 * depth
+      if (inside) {
+        return base + Math.max(depth, pos - start)
+      }
+      base += box.node.content.size
+      depth = continuesOf(box)
     }
     return null
   }
@@ -183,21 +288,24 @@ export function flowChain(state: EditorState, boxes: ChainBox[], breaks: number[
   for (let index = boxes.length - 1; index >= 0; index -= 1) {
     const box = boxes[index]!
     tr.replaceWith(box.pos + 1, box.pos + 1 + box.node.content.size, pieces[index]!)
+    if (continuesOf(box) !== continues[index]) {
+      tr.setNodeAttribute(tr.mapping.map(box.pos), "continues", continues[index])
+    }
   }
   if (kept[0] !== null && kept[1] !== null) {
     const place = (offset: number) => {
-      let before = 0
       for (let index = 0; index < boxes.length; index += 1) {
         const size = pieces[index]!.size
+        const local = offset - starts[index]! + opens[index]!
         // At a break, the end of the box before: the cursor stays on the line it was typed on.
-        if (offset <= before + size || index === boxes.length - 1) {
-          return tr.mapping.map(boxes[index]!.pos) + 1 + Math.min(size, offset - before)
+        if (offset <= ends[index]! || index === boxes.length - 1) {
+          const inside = Math.max(1, Math.min(size - 1, local))
+          return tr.mapping.map(boxes[index]!.pos) + 1 + inside
         }
-        before += size
       }
       return 0
     }
-    tr.setSelection(TextSelection.create(tr.doc, place(kept[0]), place(kept[1])))
+    tr.setSelection(TextSelection.between(tr.doc.resolve(place(kept[0])), tr.doc.resolve(place(kept[1]))))
   }
   return tr
 }
@@ -289,7 +397,13 @@ function inChain(tr: Transaction) {
     }
     return ranges.every(([from, to]) => {
       const $from = doc.resolve(from)
-      return $from.parent.type.name === "textBox" && Boolean($from.parent.attrs.linkId) && to <= $from.end()
+      for (let depth = $from.depth; depth > 0; depth -= 1) {
+        const node = $from.node(depth)
+        if (node.type.name === "textBox") {
+          return Boolean(node.attrs.linkId) && to <= $from.end(depth)
+        }
+      }
+      return false
     })
   })
 }
@@ -399,7 +513,7 @@ class Flow {
       if (boxes.length < 2) {
         continue
       }
-      const text = boxes.reduce((all, box) => all.append(box.node.content), Fragment.empty)
+      const text = chainText(boxes)
       const breaks = flowBreaks(text, boxes.length, (index, piece) => this.probe.fits(boxes[index]!, piece))
       const tr = flowChain(this.view.state, boxes, breaks)
       if (tr) {
